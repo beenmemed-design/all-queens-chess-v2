@@ -1,9 +1,5 @@
 # CODEOWNERS
 #
-# Code ownership assignment is intentionally pending.
-# The repository owner will be assigned after the ownership model
-# and authorized GitHub account or organization team are finalized.
-#
-# Use a valid GitHub username (@username) or organization team (@org/team).
-# Do not enable required Code Owner reviews until ownership is configured
-# and the review workflow has been tested.
+# Repository owner and default code owner.
+# GitHub login verified from the repository owner and commit metadata.
+* @beenmemed-design
