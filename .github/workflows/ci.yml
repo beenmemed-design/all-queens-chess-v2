@@ -131,11 +131,45 @@ jobs:
             exit 1
           fi
 
+          BASE_BOOTSTRAP_BASELINE=false
+
           extract_manifest_and_lock() {
             local sha="$1"
             local label="$2"
             local out_dir="$3"
-            local f mode
+            local f mode package_mode lock_mode
+
+            if [ "${label}" = "Base SHA" ]; then
+              package_mode="$(git ls-tree "${sha}" -- package.json | awk 'NR==1 {print $1}')"
+              lock_mode="$(git ls-tree "${sha}" -- package-lock.json | awk 'NR==1 {print $1}')"
+
+              if [ -z "${package_mode}" ] && [ -z "${lock_mode}" ]; then
+                cat > "${out_dir}/package.json" <<'JSON'
+          {
+            "name": "all-queens-chess-v2",
+            "version": "0.1.0",
+            "private": true
+          }
+          JSON
+                cat > "${out_dir}/package-lock.json" <<'JSON'
+          {
+            "name": "all-queens-chess-v2",
+            "version": "0.1.0",
+            "lockfileVersion": 3,
+            "requires": true,
+            "packages": {
+              "": {
+                "name": "all-queens-chess-v2",
+                "version": "0.1.0"
+              }
+            }
+          }
+          JSON
+                BASE_BOOTSTRAP_BASELINE=true
+                echo "::notice::Base SHA has neither package.json nor package-lock.json; a synthetic zero-dependency baseline is used for this initial import only."
+                return 0
+              fi
+            fi
 
             for f in package.json package-lock.json; do
               mode="$(git ls-tree "${sha}" -- "${f}" | awk 'NR==1 {print $1}')"
@@ -162,6 +196,7 @@ jobs:
 
           BASE_SHA="${base_sha}" \
           HEAD_SHA="${head_sha}" \
+          BASE_BOOTSTRAP_BASELINE="${BASE_BOOTSTRAP_BASELINE}" \
           BASE_REPORT="${base_report}" \
           HEAD_REPORT="${head_report}" \
           COMPARISON_REPORT="${comparison_report}" \
@@ -172,6 +207,7 @@ jobs:
 
           const baseSha = process.env.BASE_SHA || "";
           const headSha = process.env.HEAD_SHA || "";
+          const baseBootstrapBaseline = process.env.BASE_BOOTSTRAP_BASELINE === "true";
           const baseReportPath = process.env.BASE_REPORT || "";
           const headReportPath = process.env.HEAD_REPORT || "";
           const comparisonReportPath = process.env.COMPARISON_REPORT || "";
@@ -514,6 +550,10 @@ jobs:
           const comparison = {
             baseSha,
             headSha,
+            baseBootstrapBaseline,
+            baseBaselineNote: baseBootstrapBaseline
+              ? "Base SHA contained neither package.json nor package-lock.json; a synthetic zero-dependency baseline was used for the initial import."
+              : null,
             baseExitCode: baseParsed.exitCode,
             headExitCode: headParsed.exitCode,
             threshold: "high",
