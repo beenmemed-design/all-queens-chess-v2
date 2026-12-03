@@ -1,0 +1,1245 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Playwright Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies from lockfile
+        run: npm ci
+
+      - name: Install Playwright browsers and system dependencies
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run Playwright tests
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/results.json
+        run: |
+          mkdir -p playwright-report
+          npx playwright test --forbid-only --reporter=list,json
+
+      - name: Upload Playwright JSON report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-json-report
+          path: playwright-report/results.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Playwright failure diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  security-scan:
+    name: security-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Run npm audit dependency scan (Base vs HEAD)
+        id: npm-audit
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup-node.outcome == 'success' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # ÜRÜN SAHİBİ KARARI: --audit-level=high geçici eşiktir. Nihai önem eşiği Ürün Sahibi tarafından belirlenecektir.
+          reports_dir="${RUNNER_TEMP}/security-reports"
+          base_dir="${RUNNER_TEMP}/npm-audit-base"
+          head_dir="${RUNNER_TEMP}/npm-audit-head"
+          base_report="${reports_dir}/npm-audit-base.json"
+          head_report="${reports_dir}/npm-audit-head.json"
+          comparison_report="${reports_dir}/npm-audit-comparison.json"
+          zero_sha="0000000000000000000000000000000000000000"
+
+          rm -rf "${base_dir}" "${head_dir}"
+          mkdir -p "${reports_dir}" "${base_dir}" "${head_dir}"
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+            head_sha="${PR_HEAD_SHA}"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            base_sha="${PUSH_BEFORE_SHA}"
+            head_sha="${PUSH_AFTER_SHA}"
+          else
+            echo "::error::Unsupported event for npm audit comparison: ${EVENT_NAME}"
+            exit 1
+          fi
+
+          if [ -z "${base_sha}" ] || [ -z "${head_sha}" ] || [ "${base_sha}" = "${zero_sha}" ] || [ "${head_sha}" = "${zero_sha}" ]; then
+            echo "::error::Valid Base and HEAD commits could not be obtained for npm audit (base='${base_sha}', head='${head_sha}'). Failing closed."
+            exit 1
+          fi
+
+          if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null || ! git cat-file -e "${head_sha}^{commit}" 2>/dev/null; then
+            echo "::error::Base or HEAD commit does not exist locally for npm audit (${base_sha}..${head_sha}). Failing closed."
+            exit 1
+          fi
+
+          extract_manifest_and_lock() {
+            local sha="$1"
+            local label="$2"
+            local out_dir="$3"
+            local f mode
+
+            for f in package.json package-lock.json; do
+              mode="$(git ls-tree "${sha}" -- "${f}" | awk 'NR==1 {print $1}')"
+              if [ -z "${mode}" ]; then
+                echo "::error::Missing required ${f} in ${label} (${sha}). Failing closed."
+                return 1
+              fi
+              if [ "${mode}" != "100644" ] && [ "${mode}" != "100755" ]; then
+                echo "::error::Refusing non-regular file ${f} (mode=${mode}) in ${label} (${sha}). Failing closed."
+                return 1
+              fi
+              git show "${sha}:${f}" > "${out_dir}/${f}"
+            done
+          }
+
+          extract_manifest_and_lock "${base_sha}" "Base SHA" "${base_dir}"
+          extract_manifest_and_lock "${head_sha}" "HEAD SHA" "${head_dir}"
+
+          base_rc=0
+          (cd "${base_dir}" && npm audit --audit-level=high --json > "${base_report}") || base_rc=$?
+
+          head_rc=0
+          (cd "${head_dir}" && npm audit --audit-level=high --json > "${head_report}") || head_rc=$?
+
+          BASE_SHA="${base_sha}" \
+          HEAD_SHA="${head_sha}" \
+          BASE_REPORT="${base_report}" \
+          HEAD_REPORT="${head_report}" \
+          COMPARISON_REPORT="${comparison_report}" \
+          BASE_RC="${base_rc}" \
+          HEAD_RC="${head_rc}" \
+          node <<'EOF'
+          const fs = require("node:fs");
+
+          const baseSha = process.env.BASE_SHA || "";
+          const headSha = process.env.HEAD_SHA || "";
+          const baseReportPath = process.env.BASE_REPORT || "";
+          const headReportPath = process.env.HEAD_REPORT || "";
+          const comparisonReportPath = process.env.COMPARISON_REPORT || "";
+
+          const ROOT_NODE_KEY = "root::";
+          const PATH_NODE_PREFIX = "path::";
+
+          function toNodeKey(nodePath, label, pkgKey) {
+            if (typeof nodePath !== "string") {
+              throw new Error(
+                `${label} high/critical vulnerability entry '${pkgKey}' contains a non-string 'nodes' path entry.`
+              );
+            }
+            if (nodePath === "") {
+              return ROOT_NODE_KEY;
+            }
+            const trimmed = nodePath.trim();
+            if (trimmed === "") {
+              throw new Error(
+                `${label} high/critical vulnerability entry '${pkgKey}' contains a whitespace-only 'nodes' path entry.`
+              );
+            }
+            return `${PATH_NODE_PREFIX}${trimmed}`;
+          }
+
+          function formatNodeDisplay(nodeKey) {
+            if (nodeKey === ROOT_NODE_KEY) {
+              return "<root>";
+            }
+            if (typeof nodeKey === "string" && nodeKey.startsWith(PATH_NODE_PREFIX)) {
+              return nodeKey.slice(PATH_NODE_PREFIX.length);
+            }
+            throw new Error(`Unknown internal node key: ${String(nodeKey)}`);
+          }
+
+          function parseExitCode(raw, label) {
+            if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) {
+              throw new Error(`${label} invalid npm audit exit code value: '${String(raw)}'`);
+            }
+            return Number.parseInt(raw.trim(), 10);
+          }
+
+          function loadAndValidateAuditReport(filePath, label, rawExitCode) {
+            const exitCode = parseExitCode(rawExitCode, label);
+
+            if (exitCode !== 0 && exitCode !== 1) {
+              throw new Error(
+                `${label} npm audit failed with unexpected exit code ${exitCode} (only 0 or 1 is valid under --audit-level=high).`
+              );
+            }
+
+            if (!filePath || !fs.existsSync(filePath)) {
+              throw new Error(`${label} npm audit JSON report file is missing.`);
+            }
+            const raw = fs.readFileSync(filePath, "utf8");
+            if (!raw.trim()) {
+              throw new Error(`${label} npm audit JSON report is empty (exit code ${exitCode}).`);
+            }
+            let report;
+            try {
+              report = JSON.parse(raw);
+            } catch (err) {
+              throw new Error(`${label} npm audit output is not valid JSON: ${err.message}`);
+            }
+            if (!report || typeof report !== "object" || Array.isArray(report)) {
+              throw new Error(`${label} npm audit JSON root is not an object.`);
+            }
+            if (report.error) {
+              const code = report.error.code || "UNKNOWN";
+              const summary = report.error.summary || JSON.stringify(report.error);
+              throw new Error(`${label} npm audit returned error (${code}): ${summary}`);
+            }
+            if (report.auditReportVersion !== 2) {
+              throw new Error(
+                `${label} unsupported npm auditReportVersion: ${String(report.auditReportVersion)}`
+              );
+            }
+            if (!report.vulnerabilities || typeof report.vulnerabilities !== "object" || Array.isArray(report.vulnerabilities)) {
+              throw new Error(`${label} npm audit report is missing 'vulnerabilities' object.`);
+            }
+            const metaVulns = report.metadata && report.metadata.vulnerabilities;
+            if (!metaVulns || typeof metaVulns !== "object" || Array.isArray(metaVulns)) {
+              throw new Error(`${label} npm audit report is missing 'metadata.vulnerabilities'.`);
+            }
+            for (const level of ["info", "low", "moderate", "high", "critical", "total"]) {
+              if (!Number.isSafeInteger(metaVulns[level]) || metaVulns[level] < 0) {
+                throw new Error(
+                  `${label} invalid integer in metadata.vulnerabilities.${level}: ${String(metaVulns[level])}`
+                );
+              }
+            }
+
+            const highOrCriticalMetaCount = metaVulns.high + metaVulns.critical;
+            if (exitCode === 0 && highOrCriticalMetaCount > 0) {
+              throw new Error(
+                `${label} npm audit exit code inconsistency: exit code 0 despite ${highOrCriticalMetaCount} high/critical vulnerabilities in metadata.`
+              );
+            }
+            if (exitCode === 1 && highOrCriticalMetaCount === 0) {
+              throw new Error(
+                `${label} npm audit exit code inconsistency: exit code 1 despite 0 high/critical vulnerabilities in metadata.`
+              );
+            }
+
+            const advisories = new Map();
+            for (const [pkgKey, vuln] of Object.entries(report.vulnerabilities)) {
+              if (!vuln || typeof vuln !== "object" || Array.isArray(vuln)) {
+                throw new Error(`${label} invalid vulnerability entry for '${pkgKey}'.`);
+              }
+              if (!Array.isArray(vuln.via)) {
+                throw new Error(`${label} vulnerability entry '${pkgKey}' is missing 'via' array.`);
+              }
+
+              const hasHighOrCriticalViaObject = vuln.via.some(
+                (item) =>
+                  item &&
+                  typeof item === "object" &&
+                  !Array.isArray(item) &&
+                  (item.severity === "high" || item.severity === "critical")
+              );
+              const isHighOrCriticalRecord =
+                vuln.severity === "high" ||
+                vuln.severity === "critical" ||
+                hasHighOrCriticalViaObject;
+
+              let validatedNodes = null;
+              if (isHighOrCriticalRecord) {
+                if (!Array.isArray(vuln.nodes) || vuln.nodes.length === 0) {
+                  throw new Error(
+                    `${label} high/critical vulnerability entry '${pkgKey}' is missing a valid non-empty 'nodes' array.`
+                  );
+                }
+                const nodeSet = new Set();
+                for (const nodePath of vuln.nodes) {
+                  nodeSet.add(toNodeKey(nodePath, label, pkgKey));
+                }
+                validatedNodes = nodeSet;
+              }
+
+              for (const viaItem of vuln.via) {
+                if (typeof viaItem === "string") {
+                  continue;
+                }
+                if (!viaItem || typeof viaItem !== "object" || Array.isArray(viaItem)) {
+                  throw new Error(`${label} invalid 'via' entry inside '${pkgKey}'.`);
+                }
+                if (viaItem.severity !== "high" && viaItem.severity !== "critical") {
+                  continue;
+                }
+
+                const pkg = String(viaItem.name || vuln.name || pkgKey).trim();
+                const dep = String(viaItem.dependency || pkg).trim();
+                const source =
+                  viaItem.source !== undefined && viaItem.source !== null
+                    ? String(viaItem.source).trim()
+                    : "";
+                const url = typeof viaItem.url === "string" ? viaItem.url.trim() : "";
+                const title = typeof viaItem.title === "string" ? viaItem.title.trim() : "";
+                const range = typeof viaItem.range === "string" ? viaItem.range.trim() : "";
+
+                if (!source && !url && !title) {
+                  throw new Error(
+                    `${label} high/critical advisory on '${pkg}' lacks stable identifier (source/url/title).`
+                  );
+                }
+
+                const key =
+                  source || url
+                    ? `${pkg}::${dep}::source=${source || "none"}::url=${url || "none"}`
+                    : `${pkg}::${dep}::severity=${viaItem.severity}::title=${title}::range=${range || "none"}`;
+
+                if (!advisories.has(key)) {
+                  advisories.set(key, {
+                    key,
+                    package: pkg,
+                    dependency: dep,
+                    source: source || null,
+                    url: url || null,
+                    severity: viaItem.severity,
+                    title: title || null,
+                    range: range || null,
+                    nodes: new Set(validatedNodes)
+                  });
+                } else {
+                  const existing = advisories.get(key);
+                  for (const nodeKey of validatedNodes) {
+                    existing.nodes.add(nodeKey);
+                  }
+                }
+              }
+            }
+
+            if (highOrCriticalMetaCount > 0 && advisories.size === 0) {
+              throw new Error(
+                `${label} npm audit reported ${highOrCriticalMetaCount} high/critical entries in metadata, but no high/critical advisory details could be extracted.`
+              );
+            }
+            if (highOrCriticalMetaCount === 0 && advisories.size > 0) {
+              throw new Error(
+                `${label} npm audit extracted ${advisories.size} high/critical advisories despite metadata reporting zero.`
+              );
+            }
+
+            return {
+              exitCode,
+              metadata: metaVulns,
+              advisories
+            };
+          }
+
+          let baseParsed;
+          let headParsed;
+          try {
+            baseParsed = loadAndValidateAuditReport(baseReportPath, "Base SHA", process.env.BASE_RC);
+            headParsed = loadAndValidateAuditReport(headReportPath, "HEAD SHA", process.env.HEAD_RC);
+          } catch (err) {
+            console.error(`::error::npm audit comparison failed closed: ${err.message}`);
+            process.exit(1);
+          }
+
+          const preExisting = [];
+          const newFindings = [];
+          const resolved = [];
+
+          for (const [key, headItem] of headParsed.advisories.entries()) {
+            const headNodeKeys = Array.from(headItem.nodes);
+            if (headNodeKeys.length === 0) {
+              console.error(`::error::HEAD advisory '${key}' has no validated 'nodes' paths. Failing closed.`);
+              process.exit(1);
+            }
+
+            const baseItem = baseParsed.advisories.get(key);
+            if (!baseItem) {
+              newFindings.push({
+                status: "YENİ BULGU",
+                reason: "YENİ ADVISORY",
+                key: headItem.key,
+                package: headItem.package,
+                dependency: headItem.dependency,
+                source: headItem.source,
+                url: headItem.url,
+                severity: headItem.severity,
+                title: headItem.title,
+                range: headItem.range,
+                newNodes: headNodeKeys.map(formatNodeDisplay).sort(),
+                preExistingNodes: [],
+                resolvedNodes: []
+              });
+              continue;
+            }
+
+            const baseNodeKeys = Array.from(baseItem.nodes);
+            if (baseNodeKeys.length === 0) {
+              console.error(`::error::Base advisory '${key}' has no validated 'nodes' paths. Failing closed.`);
+              process.exit(1);
+            }
+
+            const preExistingNodes = headNodeKeys
+              .filter((k) => baseItem.nodes.has(k))
+              .map(formatNodeDisplay)
+              .sort();
+            const newNodes = headNodeKeys
+              .filter((k) => !baseItem.nodes.has(k))
+              .map(formatNodeDisplay)
+              .sort();
+            const resolvedNodes = baseNodeKeys
+              .filter((k) => !headItem.nodes.has(k))
+              .map(formatNodeDisplay)
+              .sort();
+
+            if (preExistingNodes.length > 0) {
+              preExisting.push({
+                status: "ÖNCEDEN VAR",
+                key: headItem.key,
+                package: headItem.package,
+                dependency: headItem.dependency,
+                source: headItem.source,
+                url: headItem.url,
+                severity: headItem.severity,
+                title: headItem.title,
+                range: headItem.range,
+                preExistingNodes
+              });
+            }
+
+            if (newNodes.length > 0) {
+              newFindings.push({
+                status: "YENİ BULGU",
+                reason: "YENİ SAVUNMASIZ YOL",
+                key: headItem.key,
+                package: headItem.package,
+                dependency: headItem.dependency,
+                source: headItem.source,
+                url: headItem.url,
+                severity: headItem.severity,
+                title: headItem.title,
+                range: headItem.range,
+                newNodes,
+                preExistingNodes,
+                resolvedNodes
+              });
+            }
+
+            if (resolvedNodes.length > 0) {
+              resolved.push({
+                status: "ÇÖZÜLDÜ",
+                reason: "YOL ÇÖZÜLDÜ",
+                key: baseItem.key,
+                package: baseItem.package,
+                dependency: baseItem.dependency,
+                source: baseItem.source,
+                url: baseItem.url,
+                severity: baseItem.severity,
+                title: baseItem.title,
+                range: baseItem.range,
+                resolvedNodes
+              });
+            }
+          }
+
+          for (const [key, baseItem] of baseParsed.advisories.entries()) {
+            if (!headParsed.advisories.has(key)) {
+              const resolvedNodes = Array.from(baseItem.nodes).map(formatNodeDisplay).sort();
+              resolved.push({
+                status: "ÇÖZÜLDÜ",
+                reason: "TAMAMEN ÇÖZÜLDÜ",
+                key: baseItem.key,
+                package: baseItem.package,
+                dependency: baseItem.dependency,
+                source: baseItem.source,
+                url: baseItem.url,
+                severity: baseItem.severity,
+                title: baseItem.title,
+                range: baseItem.range,
+                resolvedNodes
+              });
+            }
+          }
+
+          const comparison = {
+            baseSha,
+            headSha,
+            baseExitCode: baseParsed.exitCode,
+            headExitCode: headParsed.exitCode,
+            threshold: "high",
+            policyNotice:
+              "ÜRÜN SAHİBİ KARARI: --audit-level=high geçici eşiktir. Nihai önem eşiği Ürün Sahibi tarafından belirlenecektir.",
+            baseMetadata: baseParsed.metadata,
+            headMetadata: headParsed.metadata,
+            counts: {
+              preExisting: preExisting.length,
+              newFindings: newFindings.length,
+              resolved: resolved.length
+            },
+            preExisting,
+            newFindings,
+            resolved
+          };
+
+          fs.writeFileSync(comparisonReportPath, `${JSON.stringify(comparison, null, 2)}\n`, "utf8");
+
+          console.log(
+            `npm audit (--audit-level=high): ÖNCEDEN VAR=${preExisting.length}, YENİ BULGU=${newFindings.length}, ÇÖZÜLDÜ=${resolved.length}`
+          );
+          for (const item of preExisting) {
+            console.log(
+              `[ÖNCEDEN VAR] ${item.severity.toUpperCase()} ${item.package} (source=${item.source || "n/a"}, url=${item.url || "n/a"}) nodes=[${item.preExistingNodes.join(", ")}]`
+            );
+          }
+          for (const item of newFindings) {
+            console.error(
+              `::error::[YENİ BULGU - ${item.reason}] ${item.severity.toUpperCase()} ${item.package} (source=${item.source || "n/a"}, url=${item.url || "n/a"}, title=${item.title || "n/a"}) newNodes=[${item.newNodes.join(", ")}]`
+            );
+          }
+
+          if (newFindings.length > 0) {
+            process.exit(1);
+          }
+          EOF
+
+      - name: Download and verify Gitleaks binary
+        id: gitleaks-install
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          GITLEAKS_URL: "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+        run: |
+          set -euo pipefail
+          install_dir="${RUNNER_TEMP}/gitleaks"
+          archive="${install_dir}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          mkdir -p "${install_dir}"
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${archive}" "${GITLEAKS_URL}"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict -
+          tar -xzf "${archive}" -C "${install_dir}" gitleaks
+          chmod 755 "${install_dir}/gitleaks"
+          "${install_dir}/gitleaks" version
+
+      - name: Run Gitleaks secret scan
+        id: gitleaks-scan
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.gitleaks-install.outcome == 'success' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/security-reports"
+          report_file="${RUNNER_TEMP}/security-reports/gitleaks-report.json"
+          trusted_dir="${RUNNER_TEMP}/gitleaks-trusted-config"
+          zero_sha="0000000000000000000000000000000000000000"
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+            head_sha="${PR_HEAD_SHA}"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            base_sha="${PUSH_BEFORE_SHA}"
+            head_sha="${PUSH_AFTER_SHA}"
+          else
+            echo "::error::Unsupported event for Gitleaks range scan: ${EVENT_NAME}"
+            exit 1
+          fi
+
+          if [ -z "${base_sha}" ] || [ -z "${head_sha}" ] || [ "${base_sha}" = "${zero_sha}" ] || [ "${head_sha}" = "${zero_sha}" ]; then
+            echo "::error::Valid commit range could not be obtained (base='${base_sha}', head='${head_sha}'). Failing closed."
+            exit 1
+          fi
+
+          if [ "${base_sha}" = "${head_sha}" ]; then
+            echo "::error::Empty commit range (${base_sha}..${head_sha}). Failing closed."
+            exit 1
+          fi
+
+          if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null || ! git cat-file -e "${head_sha}^{commit}" 2>/dev/null; then
+            echo "::error::Commit range endpoints do not exist locally (${base_sha}..${head_sha}). Failing closed."
+            exit 1
+          fi
+
+          commit_count="$(git rev-list --count "${base_sha}..${head_sha}")"
+          if [ "${commit_count}" -le 0 ]; then
+            echo "::error::Commit range ${base_sha}..${head_sha} contains zero reachable commits. Failing closed."
+            exit 1
+          fi
+
+          rm -rf "${trusted_dir}"
+          mkdir -p "${trusted_dir}"
+
+          TRUSTED_SHA="${base_sha}" TRUSTED_DIR="${trusted_dir}" python3 <<'EOF'
+          import os
+          import posixpath
+          import subprocess
+          import sys
+          import tomllib
+
+          trusted_sha = os.environ["TRUSTED_SHA"]
+          trusted_dir = os.path.realpath(os.environ["TRUSTED_DIR"])
+          max_extend_depth = 2
+
+          def normalize_repo_path(raw_path: str) -> str:
+              if not isinstance(raw_path, str) or not raw_path.strip():
+                  raise RuntimeError("Empty or non-string config path.")
+              if "\x00" in raw_path or "\\" in raw_path:
+                  raise RuntimeError(f"Unsupported path characters in '{raw_path}'.")
+              if raw_path.startswith("/") or (len(raw_path) >= 2 and raw_path[1] == ":"):
+                  raise RuntimeError(f"Absolute config extend.path is forbidden: '{raw_path}'.")
+              norm = posixpath.normpath(raw_path)
+              if norm in ("", ".", "..") or norm.startswith("../"):
+                  raise RuntimeError(f"Config path escapes trusted root: '{raw_path}'.")
+              return norm
+
+          def read_trusted_file(repo_path: str):
+              ls_res = subprocess.run(
+                  ["git", "ls-tree", trusted_sha, "--", repo_path],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+              line = ls_res.stdout.strip()
+              if not line:
+                  return None
+              mode = line.split()[0]
+              if mode not in ("100644", "100755"):
+                  raise RuntimeError(
+                      f"Refusing non-regular git object for '{repo_path}' at {trusted_sha} (mode={mode})."
+                  )
+              show_res = subprocess.run(
+                  ["git", "show", f"{trusted_sha}:{repo_path}"],
+                  check=True,
+                  capture_output=True,
+              )
+              return show_res.stdout
+
+          def write_inside_trusted_dir(rel_path: str, content: bytes):
+              dest = os.path.realpath(os.path.join(trusted_dir, rel_path))
+              if not dest.startswith(trusted_dir + os.sep):
+                  raise RuntimeError(f"Target escapes trusted_dir: '{rel_path}'.")
+              os.makedirs(os.path.dirname(dest), exist_ok=True)
+              with open(dest, "wb") as f:
+                  f.write(content)
+
+          def resolve_config(repo_path: str, depth: int, visited: set):
+              if repo_path in visited:
+                  raise RuntimeError(f"Cyclic extend.path detected in Gitleaks config: '{repo_path}'.")
+              if depth > max_extend_depth:
+                  raise RuntimeError(
+                      f"Gitleaks extend.path chain exceeds maximum depth {max_extend_depth}."
+                  )
+              raw = read_trusted_file(repo_path)
+              if raw is None:
+                  return False
+              try:
+                  parsed = tomllib.loads(raw.decode("utf-8"))
+              except Exception as exc:
+                  raise RuntimeError(f"Invalid TOML in trusted '{repo_path}': {exc}") from exc
+
+              write_inside_trusted_dir(repo_path, raw)
+
+              extend_cfg = parsed.get("extend")
+              if extend_cfg is not None:
+                  if not isinstance(extend_cfg, dict):
+                      raise RuntimeError(f"Invalid [extend] table in '{repo_path}'.")
+                  has_use_default = "useDefault" in extend_cfg
+                  has_path = "path" in extend_cfg
+                  if has_use_default and has_path:
+                      raise RuntimeError(
+                          f"Invalid [extend] in '{repo_path}': useDefault and path cannot both be set."
+                      )
+                  if has_path:
+                      ext_rel = normalize_repo_path(extend_cfg["path"])
+                      next_visited = set(visited)
+                      next_visited.add(repo_path)
+                      if not resolve_config(ext_rel, depth + 1, next_visited):
+                          raise RuntimeError(
+                              f"Referenced extend.path '{ext_rel}' does not exist in trusted commit {trusted_sha}."
+                          )
+              return True
+
+          try:
+              if not resolve_config(".gitleaks.toml", 0, set()):
+                  default_toml = (
+                      b'title = "Trusted default Gitleaks config"\n\n'
+                      b"[extend]\n"
+                      b"useDefault = true\n"
+                  )
+                  write_inside_trusted_dir(".gitleaks.toml", default_toml)
+                  print(f"No .gitleaks.toml at {trusted_sha}; using built-in default rules via temporary config.")
+              else:
+                  print(f"Using trusted .gitleaks.toml from {trusted_sha}.")
+
+              ignore_bytes = read_trusted_file(".gitleaksignore")
+              if ignore_bytes is None:
+                  write_inside_trusted_dir(".gitleaksignore", b"")
+                  print(f"No .gitleaksignore at {trusted_sha}; using empty temporary .gitleaksignore.")
+              else:
+                  write_inside_trusted_dir(".gitleaksignore", ignore_bytes)
+                  print(f"Using trusted .gitleaksignore from {trusted_sha}.")
+          except Exception as exc:
+              print(f"::error::Trusted Gitleaks configuration preparation failed: {exc}", file=sys.stderr)
+              sys.exit(1)
+          EOF
+
+          echo "Scanning ${commit_count} commit(s) in range ${base_sha}..${head_sha}"
+          (
+            cd "${trusted_dir}"
+            "${RUNNER_TEMP}/gitleaks/gitleaks" git \
+              --config "${trusted_dir}/.gitleaks.toml" \
+              --gitleaks-ignore-path "${trusted_dir}/.gitleaksignore" \
+              --ignore-gitleaks-allow \
+              --no-banner \
+              --redact \
+              --exit-code 1 \
+              --report-format json \
+              --report-path "${report_file}" \
+              --log-opts="${base_sha}..${head_sha}" \
+              "${GITHUB_WORKSPACE}"
+          )
+
+          test -s "${report_file}"
+          python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); assert isinstance(data, list)' "${report_file}"
+
+      - name: Write security scan summary
+        if: ${{ !cancelled() }}
+        env:
+          AUDIT_OUTCOME: ${{ steps.npm-audit.outcome }}
+          GITLEAKS_INSTALL_OUTCOME: ${{ steps.gitleaks-install.outcome }}
+          GITLEAKS_SCAN_OUTCOME: ${{ steps.gitleaks-scan.outcome }}
+          COMPARISON_REPORT: ${{ runner.temp }}/security-reports/npm-audit-comparison.json
+        run: |
+          python3 <<'EOF'
+          import json
+          import os
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          if not summary_path:
+              raise SystemExit(0)
+
+          audit_outcome = os.environ.get("AUDIT_OUTCOME", "unknown")
+          gitleaks_install_outcome = os.environ.get("GITLEAKS_INSTALL_OUTCOME", "unknown")
+          gitleaks_scan_outcome = os.environ.get("GITLEAKS_SCAN_OUTCOME", "unknown")
+          comparison_path = os.environ.get("COMPARISON_REPORT", "")
+
+          lines = [
+              "### security-scan Özeti",
+              f"- npm audit (--audit-level=high, Base vs HEAD): `{audit_outcome}`",
+              f"- Gitleaks kurulum ve SHA-256 doğrulama: `{gitleaks_install_outcome}`",
+              f"- Gitleaks güvenilir Base yapılandırmalı commit aralığı taraması: `{gitleaks_scan_outcome}`",
+              "",
+              "ÜRÜN SAHİBİ KARARI: --audit-level=high geçici eşiktir. Nihai önem eşiği Ürün Sahibi tarafından belirlenecektir.",
+              "",
+          ]
+
+          if comparison_path and os.path.exists(comparison_path):
+              try:
+                  with open(comparison_path, encoding="utf-8") as f:
+                      comp = json.load(f)
+                  counts = comp.get("counts", {})
+                  lines.extend([
+                      "#### npm audit Base vs HEAD Karşılaştırması",
+                      f"- ÖNCEDEN VAR (Base ve HEAD'de mevcut): {counts.get('preExisting', 0)}",
+                      f"- YENİ BULGU (yeni advisory veya yeni kurulum yolu): {counts.get('newFindings', 0)}",
+                      f"- ÇÖZÜLDÜ (Base'de olup HEAD'de kapanan advisory/yol): {counts.get('resolved', 0)}",
+                      "",
+                  ])
+                  for item in comp.get("preExisting", []):
+                      nodes = ", ".join(item.get("preExistingNodes") or [])
+                      lines.append(
+                          f"- `[ÖNCEDEN VAR]` `{item.get('severity')}` `{item.get('package')}` (source: `{item.get('source')}`, url: {item.get('url') or 'n/a'}) — yollar: `{nodes}`"
+                      )
+                  for item in comp.get("newFindings", []):
+                      nodes = ", ".join(item.get("newNodes") or [])
+                      lines.append(
+                          f"- `[YENİ BULGU - {item.get('reason')}]` `{item.get('severity')}` `{item.get('package')}` (source: `{item.get('source')}`, url: {item.get('url') or 'n/a'}) — yeni yollar: `{nodes}`"
+                      )
+                  for item in comp.get("resolved", []):
+                      nodes = ", ".join(item.get("resolvedNodes") or [])
+                      lines.append(
+                          f"- `[ÇÖZÜLDÜ - {item.get('reason')}]` `{item.get('severity')}` `{item.get('package')}` (source: `{item.get('source')}`, url: {item.get('url') or 'n/a'}) — çözülen yollar: `{nodes}`"
+                      )
+                  lines.append("")
+              except Exception as exc:
+                  lines.append(f"- npm audit karşılaştırma özeti okunamadı: {exc}")
+                  lines.append("")
+
+          with open(summary_path, "a", encoding="utf-8") as out:
+              out.write("\n".join(lines))
+          EOF
+
+      - name: Upload security scan reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-scan-reports
+          path: ${{ runner.temp }}/security-reports/
+          if-no-files-found: error
+          retention-days: 14
+
+  ci-gate:
+    name: ci-gate
+    needs: [test, security-scan]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Write commit SHA summary
+        if: ${{ always() }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CI_TESTED_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "### Commit SHA Özeti"
+            if [ "${EVENT_NAME}" = "pull_request" ]; then
+              echo "- Base SHA: \`${PR_BASE_SHA:-Doğrulanamadı}\`"
+              echo "- PR HEAD SHA: \`${PR_HEAD_SHA:-Doğrulanamadı}\`"
+              echo "- CI Tested SHA: \`${CI_TESTED_SHA:-Doğrulanamadı}\` *(pull_request olayında GitHub tarafından oluşturulan birleştirme commit'i)*"
+            else
+              echo "- Base SHA: Uygulanamaz (push olayı)"
+              echo "- PR HEAD SHA: Uygulanamaz (push olayı)"
+              echo "- CI Tested SHA: \`${CI_TESTED_SHA:-Doğrulanamadı}\`"
+            fi
+            echo ""
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Setup Node.js 22
+        id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Download Playwright JSON report
+        id: download-report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playwright-json-report
+          path: ci-gate-report
+
+      - name: Evaluate ci-gate decision
+        if: ${{ always() }}
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          SECURITY_RESULT: ${{ needs.security-scan.result }}
+          SETUP_NODE_OUTCOME: ${{ steps.setup-node.outcome }}
+          DOWNLOAD_OUTCOME: ${{ steps.download-report.outcome }}
+          JSON_REPORT_PATH: ci-gate-report/results.json
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+
+          const testResult = process.env.TEST_RESULT || "";
+          const securityResult = process.env.SECURITY_RESULT || "";
+          const setupNodeOutcome = process.env.SETUP_NODE_OUTCOME || "";
+          const downloadOutcome = process.env.DOWNLOAD_OUTCOME || "";
+          const reportPath = process.env.JSON_REPORT_PATH || "";
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY || "";
+
+          const VALID_TEST_STATUSES = new Set([
+            "passed",
+            "failed",
+            "timedOut",
+            "skipped",
+            "interrupted"
+          ]);
+          const VALID_TEST_OUTCOMES = new Set([
+            "skipped",
+            "expected",
+            "unexpected",
+            "flaky"
+          ]);
+
+          const failures = [];
+          let reportLines = [];
+
+          if (testResult !== "success") {
+            failures.push(`Required job 'test' did not succeed (result: ${testResult || "unknown"}).`);
+          }
+          if (securityResult !== "success") {
+            failures.push(
+              `Required job 'security-scan' did not succeed (result: ${securityResult || "unknown"}).`
+            );
+          }
+          if (setupNodeOutcome !== "success") {
+            failures.push(`Step 'setup-node' did not succeed (outcome: ${setupNodeOutcome || "unknown"}).`);
+          }
+          if (downloadOutcome !== "success") {
+            failures.push(
+              `Playwright JSON artifact download did not succeed (outcome: ${downloadOutcome || "unknown"}).`
+            );
+          }
+
+          function parseAndValidateReport(filePath) {
+            if (!filePath || !fs.existsSync(filePath)) {
+              throw new Error("Playwright JSON report file is missing.");
+            }
+
+            const raw = fs.readFileSync(filePath, "utf8");
+            const report = JSON.parse(raw);
+
+            if (!report || typeof report !== "object" || Array.isArray(report)) {
+              throw new Error("Invalid Playwright JSON report root structure.");
+            }
+            if (!report.stats || typeof report.stats !== "object" || Array.isArray(report.stats)) {
+              throw new Error("Playwright JSON report is missing 'stats' object.");
+            }
+
+            for (const key of ["expected", "unexpected", "flaky", "skipped"]) {
+              if (!Number.isSafeInteger(report.stats[key]) || report.stats[key] < 0) {
+                throw new Error(`Invalid non-negative integer in stats.${key}: ${String(report.stats[key])}`);
+              }
+            }
+
+            if (!Array.isArray(report.errors)) {
+              throw new Error("Playwright JSON report is missing 'errors' array.");
+            }
+            if (!Array.isArray(report.suites)) {
+              throw new Error("Playwright JSON report is missing 'suites' array.");
+            }
+
+            let passed = 0;
+            let failed = 0;
+            let expectedFailures = 0;
+            let failedUnexpected = 0;
+            let flaky = 0;
+            let skipped = 0;
+            let didNotRun = 0;
+            let interruptedOnly = 0;
+            let interruptedFromSkipped = 0;
+            let interruptedResultAttempts = 0;
+            let incompleteResultAttempts = 0;
+            let retryAttempts = 0;
+
+            function walkSuites(suites) {
+              for (const suite of suites) {
+                if (!suite || typeof suite !== "object" || Array.isArray(suite)) {
+                  throw new Error("Suite entry is not an object.");
+                }
+                if (!Array.isArray(suite.specs)) {
+                  throw new Error("Required suite.specs field is missing or not an array.");
+                }
+                for (const spec of suite.specs) {
+                  if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+                    throw new Error("Spec entry is not an object.");
+                  }
+                  if (!Array.isArray(spec.tests)) {
+                    throw new Error("Spec entry is missing valid tests array.");
+                  }
+                  for (const test of spec.tests) {
+                    if (!test || typeof test !== "object" || Array.isArray(test)) {
+                      throw new Error("Test entry is not an object.");
+                    }
+                    if (typeof test.expectedStatus !== "string" || !VALID_TEST_STATUSES.has(test.expectedStatus)) {
+                      throw new Error(`Invalid or missing test.expectedStatus: ${String(test.expectedStatus)}`);
+                    }
+                    if (typeof test.status !== "string" || !VALID_TEST_OUTCOMES.has(test.status)) {
+                      throw new Error(`Unknown Playwright test.status: ${String(test.status)}`);
+                    }
+                    if (!Array.isArray(test.results)) {
+                      throw new Error("Test entry is missing valid results array.");
+                    }
+
+                    let interruptedResultCount = 0;
+                    let hasIncompleteResult = false;
+                    let hasConcreteNonSkippedResult = false;
+                    let allResultsSkipped = test.results.length > 0;
+                    for (const result of test.results) {
+                      if (!result || typeof result !== "object" || Array.isArray(result)) {
+                        throw new Error("Test result entry is not an object.");
+                      }
+                      if (!(Number.isSafeInteger(result.retry) && result.retry >= 0)) {
+                        throw new Error(`Invalid result.retry (expected non-negative integer): ${String(result.retry)}`);
+                      }
+
+                      if (result.retry > 0) {
+                        retryAttempts += 1;
+                      }
+
+                      if (result.status === undefined) {
+                        incompleteResultAttempts += 1;
+                        hasIncompleteResult = true;
+                        allResultsSkipped = false;
+                        continue;
+                      }
+
+                      if (typeof result.status !== "string" || !VALID_TEST_STATUSES.has(result.status)) {
+                        throw new Error(`Invalid Playwright result.status: ${String(result.status)}`);
+                      }
+
+                      if (result.status === "interrupted") {
+                        interruptedResultCount += 1;
+                        interruptedResultAttempts += 1;
+                      }
+                      if (result.status !== "skipped") {
+                        allResultsSkipped = false;
+                        if (result.status !== "interrupted") {
+                          hasConcreteNonSkippedResult = true;
+                        }
+                      }
+                    }
+
+                    if (test.results.length === 0) {
+                      if (test.status !== "skipped") {
+                        throw new Error(
+                          `Inconsistent test entry: results is empty but test.status='${test.status}' (expected 'skipped').`
+                        );
+                      }
+                      didNotRun += 1;
+                    } else if (test.status === "expected") {
+                      if (test.expectedStatus === "passed") {
+                        passed += 1;
+                      } else if (test.expectedStatus === "failed") {
+                        expectedFailures += 1;
+                        failed += 1;
+                      } else {
+                        throw new Error(
+                          `Unexpected test.expectedStatus '${test.expectedStatus}' for test.status='expected'.`
+                        );
+                      }
+                    } else if (test.status === "unexpected") {
+                      if (
+                        test.expectedStatus !== "passed" &&
+                        test.expectedStatus !== "failed" &&
+                        test.expectedStatus !== "skipped"
+                      ) {
+                        throw new Error(
+                          `Unexpected test.expectedStatus '${test.expectedStatus}' for test.status='unexpected'.`
+                        );
+                      }
+                      failedUnexpected += 1;
+                      failed += 1;
+                    } else if (test.status === "flaky") {
+                      if (
+                        test.expectedStatus !== "passed" &&
+                        test.expectedStatus !== "failed" &&
+                        test.expectedStatus !== "skipped"
+                      ) {
+                        throw new Error(
+                          `Unexpected test.expectedStatus '${test.expectedStatus}' for test.status='flaky'.`
+                        );
+                      }
+                      flaky += 1;
+                    } else if (test.status === "skipped") {
+                      if (interruptedResultCount > 0) {
+                        interruptedOnly += 1;
+                        interruptedFromSkipped += 1;
+                      } else if (test.expectedStatus !== "skipped") {
+                        if (test.expectedStatus !== "passed" && test.expectedStatus !== "failed") {
+                          throw new Error(
+                            `Unexpected test.expectedStatus '${test.expectedStatus}' for test.status='skipped'.`
+                          );
+                        }
+                        didNotRun += 1;
+                      } else if (allResultsSkipped) {
+                        skipped += 1;
+                      } else if (hasIncompleteResult && !hasConcreteNonSkippedResult) {
+                        didNotRun += 1;
+                      } else {
+                        throw new Error(
+                          "Inconsistent test entry: test.status='skipped' and expectedStatus='skipped', but results include non-skipped status."
+                        );
+                      }
+                    }
+                  }
+                }
+                if (suite.suites !== undefined) {
+                  if (!Array.isArray(suite.suites)) {
+                    throw new Error("suite.suites is not an array.");
+                  }
+                  walkSuites(suite.suites);
+                }
+              }
+            }
+
+            walkSuites(report.suites);
+
+            const interrupted = interruptedOnly + didNotRun;
+            const running = passed + failed + flaky + interrupted;
+            const collected = running + skipped;
+            const statsTotal =
+              report.stats.expected +
+              report.stats.unexpected +
+              report.stats.flaky +
+              report.stats.skipped;
+
+            if (report.errors.length > 0) {
+              failures.push(`Top-level Playwright errors present: ${report.errors.length}`);
+            }
+            if (collected !== running + skipped || running !== passed + failed + flaky + interrupted) {
+              failures.push("Internal test count arithmetic mismatch.");
+            }
+            if (collected !== statsTotal) {
+              failures.push(`Collected unique tests (${collected}) != stats total (${statsTotal}).`);
+            }
+            if (passed + expectedFailures !== report.stats.expected) {
+              failures.push(
+                `Passed+ExpectedFailures (${passed + expectedFailures}) != stats.expected (${report.stats.expected}).`
+              );
+            }
+            if (failedUnexpected !== report.stats.unexpected) {
+              failures.push(
+                `FailedUnexpected (${failedUnexpected}) != stats.unexpected (${report.stats.unexpected}).`
+              );
+            }
+            if (flaky !== report.stats.flaky) {
+              failures.push(`Flaky (${flaky}) != stats.flaky (${report.stats.flaky}).`);
+            }
+            if (skipped + didNotRun + interruptedFromSkipped !== report.stats.skipped) {
+              failures.push(
+                `Skipped+DidNotRun+InterruptedFromSkipped (${skipped + didNotRun + interruptedFromSkipped}) != stats.skipped (${report.stats.skipped}).`
+              );
+            }
+            if (collected <= 0) {
+              failures.push("No unique tests were collected (Toplanan = 0).");
+            }
+            if (collected > 0 && (running <= 0 || skipped === collected)) {
+              failures.push("All collected tests were skipped (Çalışan = 0).");
+            }
+            if (passed <= 0) {
+              failures.push("Zero tests passed with normal expectedStatus='passed' (Passed = 0).");
+            }
+            if (expectedFailures > 0) {
+              failures.push(
+                `Expected-failure tests (test.fail / expectedStatus='failed') detected: ${expectedFailures}`
+              );
+            }
+            if (failedUnexpected > 0) {
+              failures.push(`Unexpected failed unique tests detected: ${failedUnexpected}`);
+            }
+            if (flaky > 0) {
+              failures.push(`Flaky unique tests detected (Playwright test.status='flaky'): ${flaky}`);
+            }
+            if (didNotRun > 0) {
+              failures.push(`Tests did not run (DidNotRun): ${didNotRun}`);
+            }
+            if (interruptedOnly > 0) {
+              failures.push(`Interrupted unique tests detected: ${interruptedOnly}`);
+            }
+            if (interruptedResultAttempts > 0) {
+              failures.push(`Interrupted result attempts detected: ${interruptedResultAttempts}`);
+            }
+            if (incompleteResultAttempts > 0) {
+              failures.push(
+                `Incomplete result attempts detected (missing result.status): ${incompleteResultAttempts}`
+              );
+            }
+
+            reportLines = [
+              "",
+              "| Metrik | Değer |",
+              "|---|---|",
+              `| test job | ${testResult || "unknown"} |`,
+              `| security-scan job | ${securityResult || "unknown"} |`,
+              `| Toplanan (Benzersiz) | ${collected} |`,
+              `| Çalışan | ${running} |`,
+              `| Passed (expectedStatus='passed') | ${passed} |`,
+              `| Failed (toplam) | ${failed} |`,
+              `| └─ Beklenen Başarısızlık (test.fail) | ${expectedFailures} |`,
+              `| └─ Beklenmeyen Başarısızlık (stats.unexpected) | ${failedUnexpected} |`,
+              `| Flaky | ${flaky} |`,
+              `| Skipped (geçerli) | ${skipped} |`,
+              `| Interrupted (DidNotRun dahil) | ${interrupted} |`,
+              `| └─ Interrupted (genel sonucu skipped olanlar) | ${interruptedOnly} |`,
+              `| └─ DidNotRun | ${didNotRun} |`,
+              `| Retry Denemeleri (toplama dahil değil) | ${retryAttempts} |`,
+              `| Interrupted Result Attempts (tanı metriği, toplama dahil değil) | ${interruptedResultAttempts} |`,
+              `| Incomplete Result Attempts (tanı metriği, toplama dahil değil) | ${incompleteResultAttempts} |`,
+              `| Üst Düzey Hata (report.errors) | ${report.errors.length} |`
+            ];
+
+            console.log(
+              `Jobs: test=${testResult}, security-scan=${securityResult} | Unique tests: Toplanan=${collected}, Çalışan=${running}, Passed=${passed}, Failed=${failed} (expectedFailure=${expectedFailures}, unexpected=${failedUnexpected}), Flaky=${flaky}, Skipped=${skipped}, Interrupted=${interrupted} (interruptedSkipped=${interruptedOnly}, didNotRun=${didNotRun}) | Retry=${retryAttempts}, InterruptedResultAttempts=${interruptedResultAttempts}, IncompleteResultAttempts=${incompleteResultAttempts}`
+            );
+          }
+
+          if (downloadOutcome === "success" || (reportPath && fs.existsSync(reportPath))) {
+            try {
+              parseAndValidateReport(reportPath);
+            } catch (err) {
+              failures.push(`Playwright JSON validation error: ${err.message}`);
+            }
+          }
+
+          if (failures.length > 0) {
+            for (const reason of failures) {
+              console.error(`::error::ci-gate failed: ${reason}`);
+            }
+            if (summaryPath) {
+              const body = [
+                "### ci-gate: KALDI",
+                ...failures.map((r) => `- ${r}`),
+                ...reportLines,
+                ""
+              ].join("\n");
+              fs.appendFileSync(summaryPath, body, "utf8");
+            }
+            process.exit(1);
+          }
+
+          if (summaryPath) {
+            fs.appendFileSync(
+              summaryPath,
+              ["### ci-gate: GEÇTİ", ...reportLines, ""].join("\n"),
+              "utf8"
+            );
+          }
+          EOF
