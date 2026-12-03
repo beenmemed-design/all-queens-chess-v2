@@ -1,6 +1,6 @@
 # ALL QUEENS CHESS — PROJE DURUMU
 
-**Durum kaydı:** v035  
+**Durum kaydı:** v036  
 **Güncelleme tarihi:** 2026-12-03  
 **Depo:** `beenmemed-design/all-queens-chess-v2`  
 **Ana dal:** `main`  
@@ -11,11 +11,11 @@
 - Yeni depo, eski depodaki All Queens Chess uygulaması ve Playwright test altyapısıyla oluşturuldu.
 - Uygulama tek HTML dosyasıdır: `index.html` (gömülü CSS ve JavaScript).
 - Ana CI; Playwright testleri, bağımlılık/gizli bilgi güvenlik taraması ve `ci-gate` işlerinden oluşur.
-- **Main üzerindeki en son doğrulanmış başarılı CI:** #23; commit `6c768c3606b118ea90c784c9200544d0173ae4c1` için üç işin tamamı başarılıdır.
+- **Main üzerindeki en son doğrulanmış başarılı CI:** #29; commit `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f` için `Playwright Tests`, `security-scan` ve `ci-gate` işlerinin tamamı başarılıdır.
 - **Mimari belge temizliği:** GitHub dosya eki bağlantısı main üzerindeki commit `6c768c3606b118ea90c784c9200544d0173ae4c1` ile zaten kaldırıldı.
-- **Dokümantasyon düzenlemesi:** README giriş/depo yapısı PR #6'da güncellendi; ARCHITECTURE.md ilk satırındaki ek bağlantı main üzerindeki `6c768c3` commit'inde temizlendi.
-- **Bu dokümantasyon değişikliğinin CI doğrulaması:** Güncel PR #6 HEAD için CI bekleniyor. Önceki PR #3 denemesindeki CI #21 farklı bir HEAD'i test ettiğinden bu PR'ın kanıtı olarak kullanılamaz.
-- **Depo koruması:** Etkin `main-protection` ruleset'i yalnızca dal silme ve force-push işlemlerini yasaklıyor. GitHub Branch API'sinde `main` için `protected=false` dönüyor. PR zorunluluğu, zorunlu CI kontrolleri ve CODEOWNER incelemesi henüz etkin/doğrulanmış değil.
+- **Dokümantasyon düzenlemesi:** README giriş/depo yapısı PR #6 ile güncellendi; PR #6, 2026-12-03 18:54:29'da `2a46caef8f775ada0023102d82fb9e73af24aa97` merge commit'iyle birleştirildi. ARCHITECTURE.md ilk satırındaki ek bağlantı daha önce `6c768c3` commit'inde temizlenmişti.
+- **PR #6 CI doğrulaması:** CI #27, PR HEAD `c7ecdeaa53e4bdee1465aea3a795fca4a2e03196` için başarılıdır; merge sonrasında main CI #28 de `2a46caef8f775ada0023102d82fb9e73af24aa97` commit'inde 3/3 iş başarıyla tamamlamıştır.
+- **Depo koruması:** Etkin `main-protection` ruleset'i yalnızca dal silme ve force-push işlemlerini kapsıyor. API'de `main.protected=true` dönse de klasik branch protection `enabled=false`; zorunlu PR ve zorunlu CI kontrolleri yapılandırılmamış. Ruleset hedef kapsamı da ayrıca teyit edilmeli.
 - **PR #2:** Güncel `main` ile ayrıştığı ve açıklaması eskidiği için kapatıldı; birleştirilmedi. Kaynak dalı `migration/bootstrap-lockfile` silinmedi, tarihçe korunuyor.
 - **Windows EXE / Android:** Bu depoda henüz paket oluşturulmamıştır.
 - **AI genel güç sıralaması:** Yeterli çeşitlilikte oyun ve başlangıç konumuyla kanıtlanmış değildir.
@@ -48,7 +48,7 @@ Aşağıdaki envanter 2026-12-03 tarihinde GitHub API üzerinden `main` dalında
 
 ### GitHub Actions
 - [x] `.github/workflows/ci.yml` — ana CI iş akışı.
-- [x] `.github/workflows/generate-lockfile.yml` — main'de mevcut; `package-lock.json` main'de bulunduğundan artık gereksiz. Issue #4'te ön onay alındı; yalnızca bu dosyayı kaldıran [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) açık, CI bekleniyor.
+- [x] `.github/workflows/generate-lockfile.yml` — [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) ile main'den kaldırıldı; `package-lock.json` korunuyor.
 - `tests.yml` eski iş akışı yeni depoya taşınmadı; test işlevleri yeni `ci.yml` tarafından karşılanıyor.
 
 ### Bilinçli olarak taşınmayan standart belgeleri
@@ -63,21 +63,30 @@ Depo sahibi, yeni düzende yalnızca iki ajan (CODEX-DEV ve CODEX-AUDITOR) kulla
 
 ### Main üzerindeki son başarılı CI
 
-**CI #23 — 2026-12-03**
-Commit: `6c768c3606b118ea90c784c9200544d0173ae4c1`
+**CI #29 — 2026-12-03 (push / main)**  
+Commit: `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f`  
 Sonuç: **3/3 iş başarılı**
 - Playwright Tests: success
 - security-scan: success
 - ci-gate: success
 
-Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47174952472
+Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47179165053
 
-Bu koşum main dalındaki mimari belge temizliğini içeren commit'i doğrular. PR #5 veya PR #6 kaynak dalındaki değişiklikleri doğrulamaz; her PR için kendi HEAD ve CI Tested SHA kanıtı ayrıca değerlendirilir.
+Bu koşum, PR #6 ve PR #5 birleştirildikten sonraki güncel main commit'ini doğrular.
+
+### Merge sonrası ve PR bazlı ek kanıtlar
+
+- **CI #28 — main push:** PR #6 merge commit'i `2a46caef8f775ada0023102d82fb9e73af24aa97`; 3/3 iş başarılı. https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47179082714
+- **CI #27 — PR #6:** PR HEAD `c7ecdeaa53e4bdee1465aea3a795fca4a2e03196`; 3/3 iş başarılı. https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47176135259
+- **CI #24 — PR #5:** `cancelled`; başarılı test kanıtı olarak sayılmaz. PR #5'in merge commit'i sonrasında main üzerinde çalışan CI #29, son durumu 3/3 başarılı olarak doğrulamıştır. https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47174969226
 
 Önceki başarılı main doğrulamaları:
+- CI #23 — commit `6c768c3606b118ea90c784c9200544d0173ae4c1`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47174952472
 - CI #18 — commit `10ea8e8e98a2fbdc18ff77126782fb303c8c8c69`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47168322125
 - CI #17 — commit `ab130c13e39d3d3a9874ac65eef66a0054f5c78f`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47146719326
 - CI #16 — commit `ceb6b5038f6945caf280260b814d9a173bc9e68a`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47145405828
+
+
 
 ### Eski kaynak dalındaki tarihsel test kanıtı
 
@@ -107,35 +116,36 @@ Bu bölüm eski kaynak kaydını özetler; yeni depoda yeniden yapılmış AI pe
 
 ## 5. Açık işler ve karar bekleyen konular
 
-1. [x] README.md oyun tanımı ve Depo Yapısı bölümü PR #6 kapsamında güncellendi; PR denetim ve merge bekliyor.
+1. [x] README.md oyun tanımı ve Depo Yapısı bölümü PR #6 ile güncellendi ve birleştirildi.
 2. [x] ARCHITECTURE.md ilk satırındaki GitHub user-attachment bağlantı kalıntısı main üzerindeki `6c768c3` commit'iyle kaldırıldı.
-3. [ ] Main dalı için PR zorunluluğu, zorunlu CI kontrolleri ve yeni commit'te eski onayları düşürme kuralı uygulanmalı. CODEOWNER zorunluluğu bağımsız reviewer belirlenene kadar kapalı tutulmalı.
+3. [ ] `main-protection` Ruleset'ine yalnızca `main` hedefi, PR zorunluluğu ve gerekli CI kontrolleri eklenmeli; force-push ve dal silme engelleri korunmalı.
 4. [ ] CODEOWNER incelemesini teknik olarak uygulanabilir kılacak, PR sahibinden farklı bağımsız GitHub reviewer hesabı/ekibi belirlenmeli.
 5. [x] PR #2 kapatıldı ve birleştirilmedi; `migration/bootstrap-lockfile` dalı tarihçe için korunuyor.
-6. [ ] Geçici `generate-lockfile.yml` workflow'unu kaldır: Issue #4 ön onayı kaydedildi; tek amaçlı PR #5 açık ve CI bekliyor.
+6. [x] Geçici `generate-lockfile.yml` workflow'u PR #5 ile kaldırıldı; `package-lock.json` korundu.
 7. [ ] AI genel güç sıralamasını daha geniş stratejik konumlar, açılış çeşitliliği ve daha fazla tamamlanmış oyunla yeniden değerlendir.
 8. [ ] Windows EXE ve Android paketleme çalışmasını ayrıca planla.
 
 ## 6. Depo koruması — doğrulanmış mevcut durum
 
-GitHub API'den 2026-12-03 tarihinde alınan sonuç:
+GitHub API'den 2026-12-03 tarihinde alınan güncel sonuç:
 - Ruleset: `main-protection`, ID `28666207`, enforcement `active`.
-- Ruleset içindeki etkin kurallar yalnızca `deletion` ve `non_fast_forward`.
-- Ruleset içinde `pull_request`, gerekli status check veya code-owner review kuralı bulunmuyor.
-- Branch API yanıtında `main.protected=false`; dolayısıyla bu incelemede ayrıca etkin bir klasik branch protection doğrulanamadı.
+- Ruleset kuralları yalnızca `deletion` ve `non_fast_forward`; bunlar dal silmeyi ve force-push'ı engeller.
+- Ruleset içinde `pull_request`, `required_status_checks` veya zorunlu code-owner review kuralı bulunmuyor.
+- Ruleset yanıtındaki `conditions.ref_name.include` ve `exclude` dizileri boş; kapsamın yalnızca `main` olduğu doğrulanmış değil.
+- Branch API yanıtında `main.protected=true`; aynı yanıtta klasik branch protection `protection.enabled=false` ve gerekli status check ayarı `enforcement_level=off`, `contexts=[]` olarak dönüyor.
+- Sonuç: Dal silme ve force-push koruması mevcut; PR zorunluluğu ve CI check zorunluluğu henüz etkin değil. Bu nedenle Ruleset'in PR/CI kapısı olarak ilk gerçek testi henüz yapılmış sayılmaz.
 - `CODEOWNERS` dosyasının varlığı tek başına zorunlu CODEOWNER incelemesi oluşturmaz.
 
-### Önerilen koruma tasarımı — henüz uygulanmadı
+### Tamamlanması gereken koruma tasarımı
 
-Depo sahibinin onayına sunulacak tasarım:
-1. Ruleset'i yalnızca `refs/heads/main` hedefleyecek şekilde sınırla.
+1. Ruleset'i açıkça yalnızca `refs/heads/main` hedefleyecek şekilde ayarla.
 2. PR olmadan `main` üzerine güncelleme yapılmasını engelle.
-3. Aşağıdaki CI kontrollerinin başarılı olmasını zorunlu kıl: `Playwright Tests`, `security-scan`, `ci-gate`. GitHub'ın beklediği gerçek check-run adları uygulama öncesi doğrulanmalıdır.
+3. Aşağıdaki CI kontrollerinin başarılı olmasını zorunlu kıl: `Playwright Tests`, `security-scan`, `ci-gate`.
 4. Force-push ve dal silme yasaklarını koru.
-5. CODEOWNER review zorunluluğunu, depo sahibinden farklı ve PR'ı açan kişi olmayan bir reviewer/ekip belirlendikten sonra etkinleştir. Tek CODEOWNER olarak yalnızca PR sahibi hesabını kullanmak bağımsız onay sağlamaz ve PR akışını kilitleyebilir.
-6. Stale approval düşürme ve gerekli onay sayısı, bağımsız reviewer düzeni netleşince kararlaştırılsın.
+5. CODEOWNER review zorunluluğunu, depo sahibinden farklı ve PR'ı açan kişi olmayan bir reviewer/ekip belirlendikten sonra etkinleştir. Tek CODEOWNER olarak yalnızca PR sahibi hesabını kullanmak bağımsız onay sağlamaz.
+6. Yeni commit geldiğinde eski onayların düşürülmesi ve gerekli onay sayısı, bağımsız reviewer düzeni netleşince kararlaştırılsın.
 
-**Bu bölüm bir öneridir; GitHub güvenlik ayarlarında bu kayıt hazırlanırken hiçbir değişiklik yapılmamıştır.**
+**Not:** Bu kayıt güncellenirken GitHub Ruleset veya branch protection ayarlarında değişiklik yapılmadı; yalnızca mevcut ayarlar okundu.
 
 ## 7. Kapatılan PR #2 ve geçici workflow incelemesi
 
@@ -152,13 +162,17 @@ PR: https://github.com/beenmemed-design/all-queens-chess-v2/pull/2
 
 ### Geçici workflow
 
-`.github/workflows/generate-lockfile.yml` şu anda `main` dalında mevcuttur. Workflow manuel tetiklemeyle `npm install --package-lock-only` çalıştırıp `package-lock.json` üretir ve artefakt yükler. `package-lock.json` zaten main'de bulunduğundan bu geçici üretim workflow'una artık ihtiyaç yoktur.
+`.github/workflows/generate-lockfile.yml` artık güncel `main` dalında bulunmuyor. Dosya yalnızca bu kaldırma işini içeren [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) ile silindi.
 
-- Workflow dosyası korumalı kapsamda olduğundan doğrudan main'den silinmeyecektir.
-- Issue #4 açıldı ve yalnızca bu workflow dosyasının kaldırılması için Ürün Sahibinin ön onay yorumu kaydedildi: https://github.com/beenmemed-design/all-queens-chess-v2/issues/4
-- Kaldırma PR'ı: https://github.com/beenmemed-design/all-queens-chess-v2/pull/5 — diff yalnızca `.github/workflows/generate-lockfile.yml` dosyasını siler; CI tamamlanmayı bekliyor.
+- PR #5: merged — 2026-12-03 18:54:56.
+- PR #5 HEAD SHA: `628b10f5246d099161186e3b89eacf9dfa3fa191`.
+- PR #5 merge commit: `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f`.
+- PR #5 diff yalnızca `.github/workflows/generate-lockfile.yml` dosyasının kaldırılmasını içeriyordu.
+- PR #5 için PR workflow'u CI #24 `cancelled` oldu; bu koşum başarı olarak gösterilmez. Merge sonrası main CI #29, merge commit'ini 3/3 başarılı işle doğruladı.
+- `package-lock.json` main'de korunuyor.
+- Issue #4'te yalnızca bu workflow dosyasının kaldırılması için Ürün Sahibinin ön onay yorumu kaydedildi: https://github.com/beenmemed-design/all-queens-chess-v2/issues/4#issuecomment-7388268294
+- PR #6, 2026-12-03 18:54:29'da `2a46caef8f775ada0023102d82fb9e73af24aa97` merge commit'iyle birleştirildi; PR HEAD `c7ecdeaa53e4bdee1465aea3a795fca4a2e03196`.
 - `migration/bootstrap-lockfile` dalı silinmedi; tarihçe için korunmaktadır.
-- Kaldırma PR'ı birleştirildikten sonra DURUM.md ayrıca güncellenecektir.
 
 ## 8. Korunan kararlar ve güvenlik sınırları
 
@@ -183,4 +197,4 @@ PR: https://github.com/beenmemed-design/all-queens-chess-v2/pull/2
 
 ---
 
-**DURUM SONU v034**
+**DURUM SONU v036**
