@@ -11,7 +11,7 @@
 - Yeni depo, eski depodaki All Queens Chess uygulaması ve Playwright test altyapısıyla oluşturuldu.
 - Uygulama tek HTML dosyasıdır: `index.html` (gömülü CSS ve JavaScript).
 - Ana CI; Playwright testleri, bağımlılık/gizli bilgi güvenlik taraması ve `ci-gate` işlerinden oluşur.
-- **Main üzerindeki en son doğrulanmış başarılı CI:** #18; üç işin tamamı başarılıdır.
+- **Main üzerindeki en son doğrulanmış başarılı CI:** #23; commit `6c768c3606b118ea90c784c9200544d0173ae4c1` için üç işin tamamı başarılıdır.
 - **Mimari belge temizliği:** GitHub dosya eki bağlantısı main üzerindeki commit `6c768c3606b118ea90c784c9200544d0173ae4c1` ile zaten kaldırıldı.
 - **Dokümantasyon düzenlemesi:** README giriş/depo yapısı PR #6'da güncellendi; ARCHITECTURE.md ilk satırındaki ek bağlantı main üzerindeki `6c768c3` commit'inde temizlendi.
 - **Bu dokümantasyon değişikliğinin CI doğrulaması:** Güncel PR #6 HEAD için CI bekleniyor. Önceki PR #3 denemesindeki CI #21 farklı bir HEAD'i test ettiğinden bu PR'ın kanıtı olarak kullanılamaz.
@@ -63,18 +63,19 @@ Depo sahibi, yeni düzende yalnızca iki ajan (CODEX-DEV ve CODEX-AUDITOR) kulla
 
 ### Main üzerindeki son başarılı CI
 
-**CI #18 — 2026-12-03**  
-Commit: `10ea8e8e98a2fbdc18ff77126782fb303c8c8c69`  
+**CI #23 — 2026-12-03**
+Commit: `6c768c3606b118ea90c784c9200544d0173ae4c1`
 Sonuç: **3/3 iş başarılı**
 - Playwright Tests: success
 - security-scan: success
 - ci-gate: success
 
-Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47168322125
+Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47174952472
 
-Bu koşumda Playwright JSON raporu ve güvenlik tarama raporları artefakt olarak yüklendi. Bu raporlar CI #18'in başarılı olduğunu destekler; bu koşum PR #2'yi veya daha sonra eklenen v034 commit'ini test etmemiştir. v034 commit'i için ayrı PR CI koşumu gereklidir.
+Bu koşum main dalındaki mimari belge temizliğini içeren commit'i doğrular. PR #5 veya PR #6 kaynak dalındaki değişiklikleri doğrulamaz; her PR için kendi HEAD ve CI Tested SHA kanıtı ayrıca değerlendirilir.
 
-Önceki başarılı koşumlar:
+Önceki başarılı main doğrulamaları:
+- CI #18 — commit `10ea8e8e98a2fbdc18ff77126782fb303c8c8c69`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47168322125
 - CI #17 — commit `ab130c13e39d3d3a9874ac65eef66a0054f5c78f`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47146719326
 - CI #16 — commit `ceb6b5038f6945caf280260b814d9a173bc9e68a`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47145405828
 
