@@ -1,6 +1,6 @@
 # All Queens Chess
 
-All Queens Chess, tarayıcıda çalışan bir satranç oyunudur. Oyun arayüzü ve oyun mantığı `index.html` dosyasında bulunur.
+5×5 tahtada oynanan All Queens Chess, tarayıcıda çalışan bir strateji oyunudur. Oyun arayüzü, oyun kuralları ve yapay zekâ mevcut sürümde `index.html` dosyasında bulunur.
 
 ## Oyunu açma
 
@@ -28,6 +28,18 @@ npm run test:ui
 ## Otomatik doğrulama (CI)
 
 `.github/workflows/ci.yml` iş akışı, `main` dalına yapılan push işlemlerinde ve `main` hedefli pull request'lerde çalışır. Playwright testlerini ve güvenlik taramalarını yürütür; sonuçları ayrıca CI kapısında değerlendirir.
+
+## Depo yapısı
+
+- `index.html` — oyun arayüzü, oyun kuralları ve yapay zekâ mantığını içeren mevcut uygulama.
+- `tests/game.spec.js` — Playwright tabanlı oyun, arayüz ve regresyon testleri.
+- `.github/workflows/ci.yml` — otomatik test, güvenlik taraması ve CI kapısı.
+- `AGENTS.md` — ajanlar için genel çalışma kuralları.
+- `DEV.md` ve `AUDITOR.md` — geliştirme ve bağımsız denetim süreçleri.
+- `ARCHITECTURE.md` — teknik mimari ve hedef sorumluluk sınırları.
+- `SPEC.md` — proje şartnamesi.
+- `DURUM.md` — doğrulanmış proje durumu ve devir kaydı.
+- `package.json` ve `package-lock.json` — geliştirme komutları ve sabitlenmiş bağımlılık ağacı.
 
 ## Proje belgeleri
 
