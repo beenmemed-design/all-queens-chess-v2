@@ -1,4 +1,3 @@
-[ARCHITECTURE.md](https://github.com/user-attachments/files/35822125/ARCHITECTURE.md)
 # All Queens Chess — Teknik Mimari
 
 **Belge durumu:** İlk mimari temel  
