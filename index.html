@@ -1,0 +1,1665 @@
+<!doctype html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>All Queens Chess</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f2efe9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --seg-bg: #eef2f6;
+      --border: rgba(148, 163, 184, 0.35);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --accent-fg: #090d14;
+      --bezel-pad: 10px;
+      --font-display: "Outfit", system-ui, sans-serif;
+      --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    html.dark {
+      --bg: #0b1017;
+      --surface: #121923;
+      --surface-alt: #0f151e;
+      --seg-bg: #0b1017;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    button { font: inherit; color: inherit; }
+
+    .topbar {
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 84%, transparent);
+      backdrop-filter: blur(10px);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brandmark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #fde68a, #d97706);
+      color: #090d14;
+      font-size: 20px;
+      font-weight: 800;
+      flex: none;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .top-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .top-btn:hover { border-color: var(--muted); }
+    .top-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      gap: 24px;
+      align-items: start;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    .players {
+      max-width: 600px;
+      margin: 0 auto 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      min-width: 0;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .player.active {
+      border-color: rgba(245, 158, 11, 0.75);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface-alt));
+    }
+    .player-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 4px;
+      flex: none;
+      display: grid;
+      place-items: center;
+    }
+    .player-meta { min-width: 0; flex: 1; }
+    .player-name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .player-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .player-sub strong { color: var(--muted); font-weight: 600; }
+    .player.active .player-sub strong { color: var(--accent); }
+
+    .board-wrap { max-width: 600px; margin: 0 auto; }
+    .frame {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      grid-template-rows: auto 24px;
+      gap: 6px;
+    }
+    .ranks { display: grid; grid-template-rows: repeat(5, 1fr); padding: var(--bezel-pad) 0; }
+    .files { grid-column: 2; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 var(--bezel-pad); }
+    .ranks span, .files span {
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .bezel {
+      border-radius: 18px;
+      padding: var(--bezel-pad);
+      transition: background 0.2s;
+    }
+    .bezel.marble {
+      background: linear-gradient(135deg, #ebd2a0, #78572e 18%, #d8b77e 36%, #624725 56%, #e9d1a1 78%, #73522b);
+      box-shadow: 0 20px 44px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.55), inset 0 -3px 6px rgba(48,28,8,0.65);
+    }
+    .bezel.wood {
+      background: linear-gradient(145deg, #694933, #4b3323 50%, #5c3f2c);
+      box-shadow: 0 18px 38px rgba(0,0,0,0.28), inset 0 1px 2px rgba(255,235,210,0.25), inset 0 -2px 5px rgba(24,14,7,0.5);
+    }
+
+    .board {
+      position: relative;
+      display: grid;
+      grid-template-rows: repeat(5, 1fr);
+      aspect-ratio: 1;
+      width: 100%;
+      border: 2px solid #4d3922;
+      border-radius: 8px;
+      overflow: hidden;
+      user-select: none;
+      touch-action: manipulation;
+      box-shadow: inset 0 0 18px rgba(0,0,0,0.45);
+    }
+    .board-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    .gridcell {
+      position: relative;
+      display: grid;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .gridcell > .cell {
+      width: 100%;
+      height: 100%;
+    }
+
+    .cell {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      min-height: 44px;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      cursor: default;
+    }
+    .cell.clickable { cursor: pointer; }
+    .cell:focus-visible { outline: 3px solid #38bdf8; outline-offset: -3px; z-index: 5; }
+
+    .cell.marble-light {
+      background:
+        radial-gradient(ellipse at 25% 20%, rgba(255,255,255,0.72) 0%, transparent 38%),
+        repeating-linear-gradient(125deg, #efe4d1 0px, #efe4d1 8px, #e5d5bc 9px, #f5ebd9 15px);
+    }
+    .cell.marble-dark {
+      background:
+        radial-gradient(ellipse at 65% 70%, rgba(255,255,255,0.14) 0%, transparent 32%),
+        repeating-linear-gradient(35deg, #9f9f9c 0px, #9f9f9c 8px, #8a908d 9px, #b0b1aa 15px);
+    }
+    .cell.wood-light {
+      background:
+        radial-gradient(ellipse at 30% 25%, rgba(255,248,232,0.45) 0%, transparent 45%),
+        repeating-linear-gradient(178deg, #f0d9b5 0px, #f0d9b5 12px, #ebd2aa 13px, #f2ddba 22px);
+    }
+    .cell.wood-dark {
+      background:
+        radial-gradient(ellipse at 60% 70%, rgba(255,224,185,0.12) 0%, transparent 40%),
+        repeating-linear-gradient(178deg, #b58863 0px, #b58863 12px, #ad805b 13px, #bc906b 22px);
+    }
+
+    .placement-marker {
+      position: absolute;
+      inset: 13%;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--placement-color);
+      border-radius: 50%;
+      background: var(--placement-tint);
+      opacity: 0.42;
+      pointer-events: none;
+    }
+    .placement-marker::before {
+      content: "";
+      position: absolute;
+      inset: 17%;
+      border: 1px dashed var(--placement-color);
+      border-radius: 50%;
+      opacity: 0.72;
+    }
+    .placement-marker-red {
+      --placement-color: #b91c1c;
+      --placement-tint: rgba(185,28,28,0.035);
+    }
+    .placement-marker-black {
+      --placement-color: #374151;
+      --placement-tint: rgba(55,65,81,0.035);
+    }
+
+    .cell.last::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(251, 191, 36, 0.26);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+      pointer-events: none;
+    }
+    .cell.selected {
+      box-shadow: inset 0 0 0 4px #f59e0b, inset 0 0 22px rgba(245, 158, 11, 0.45);
+    }
+    .cell.win {
+      box-shadow: inset 0 0 0 4px #fbbf24;
+    }
+    .cell.win::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(251, 191, 36, 0.25);
+      pointer-events: none;
+    }
+    .hint-ring {
+      position: absolute;
+      inset: 6px;
+      border-radius: 8px;
+      border: 2px dashed #10b981;
+      background: rgba(16, 185, 129, 0.14);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .cell.target::before {
+      content: "";
+      position: absolute;
+      width: 24%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: rgba(4, 120, 87, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      z-index: 2;
+      transition: transform 0.15s;
+    }
+    .cell.target:hover::before { transform: scale(1.25); }
+
+    .piece {
+      position: relative;
+      z-index: 2;
+      width: 82%;
+      height: 82%;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42));
+      transition: transform 0.15s;
+    }
+    .cell.clickable:hover .piece { transform: translateY(-2px); }
+    .cell.selected .piece { transform: translateY(-2px) scale(1.06); }
+    .piece.pop { animation: pop 0.19s cubic-bezier(0.16, 1, 0.3, 1); }
+    .cell.win .piece { animation: winPulse 1.15s ease-in-out 3; }
+
+    @keyframes pop { from { transform: scale(0.75); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
+    @keyframes winPulse { 50% { transform: scale(1.09); } }
+
+    .win-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .controls {
+      max-width: 600px;
+      margin: 18px auto 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--muted); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-sm {
+      min-height: 32px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .sidebar { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 20px; }
+    .status-box {
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      padding: 15px;
+    }
+    .status-box.over {
+      border-color: rgba(245, 158, 11, 0.7);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface-alt));
+    }
+    .status-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .status-main {
+      margin-top: 6px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .status-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .section-sep { border-top: 1px solid var(--border); padding-top: 16px; }
+    .label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .seg {
+      display: grid;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--seg-bg);
+    }
+    .seg.cols-2 { grid-template-columns: 1fr 1fr; }
+    .seg.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg button {
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+
+    .pending-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface-alt));
+      font-size: 12px;
+    }
+    .pending-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+    .log {
+      max-height: 160px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .log-empty { text-align: center; font-size: 12px; color: var(--muted); padding: 12px 0; margin: 0; }
+    .log ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    .log li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+    .log li:nth-child(odd) { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      place-items: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+    }
+    .overlay.show { display: grid; }
+    .modal {
+      width: min(480px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+    }
+    .modal h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+    .modal ul { margin: 14px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+    .modal li { margin-bottom: 8px; }
+    .modal strong { color: var(--text); }
+    .modal-actions { margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+    #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 35; }
+
+    @media (max-width: 960px) {
+      .main { grid-template-columns: 1fr; }
+      .sidebar { position: static; }
+    }
+    @media (max-width: 520px) {
+      :root { --bezel-pad: 5px; }
+      .main { padding-left: 16px; padding-right: 16px; }
+      .card { padding: 12px; }
+      .players { gap: 8px; }
+      .player { padding: 8px 10px; }
+      .frame { grid-template-columns: 20px minmax(0, 1fr); gap: 4px; }
+      .gridcell, .cell { min-width: 0; min-height: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .piece.pop, .cell.win .piece { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Single shared SVG gradient definitions (zero duplicate IDs in DOM) -->
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <linearGradient id="qf-marble-A" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffe3d6"/><stop offset="24%" stop-color="#ef7670"/>
+        <stop offset="50%" stop-color="#ba2c3a"/><stop offset="76%" stop-color="#7c1726"/><stop offset="100%" stop-color="#ec756e"/>
+      </linearGradient>
+      <linearGradient id="qf-marble-B" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e8eff5"/><stop offset="24%" stop-color="#8897a9"/>
+        <stop offset="50%" stop-color="#2f3d4d"/><stop offset="76%" stop-color="#111a26"/><stop offset="100%" stop-color="#7b899b"/>
+      </linearGradient>
+      <linearGradient id="qf-wood-A" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/><stop offset="24%" stop-color="#f8f2e4"/>
+        <stop offset="50%" stop-color="#e8dcc3"/><stop offset="76%" stop-color="#cbb997"/><stop offset="100%" stop-color="#f5ecda"/>
+      </linearGradient>
+      <linearGradient id="qf-wood-B" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#9ca3af"/><stop offset="24%" stop-color="#4b5563"/>
+        <stop offset="50%" stop-color="#232830"/><stop offset="76%" stop-color="#111418"/><stop offset="100%" stop-color="#525b68"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <header class="topbar" id="appHeader">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brandmark" aria-hidden="true">♛</div>
+        <h1>All Queens Chess</h1>
+      </div>
+      <div class="top-actions">
+        <button class="top-btn" id="soundBtn" type="button">Ses: Açık</button>
+        <button class="top-btn" id="themeBtn" type="button">Tema: Koyu</button>
+        <button class="top-btn" id="rulesBtn" type="button">Kurallar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main" id="appMain">
+    <section class="card">
+      <div class="players">
+        <div class="player active" id="cardA">
+          <div class="player-avatar" id="avatarA"></div>
+          <div class="player-meta">
+            <div class="player-name" id="nameA">Yakut Kırmızı</div>
+            <div class="player-sub"><span>6 vezir</span> · <strong id="tagA">Sıra Sende</strong></div>
+          </div>
+        </div>
+        <div class="player" id="cardB">
+          <div class="player-avatar" id="avatarB"></div>
+          <div class="player-meta">
+            <div class="player-name" id="nameB">Oniks Siyah</div>
+            <div class="player-sub"><span>6 vezir</span> · <strong id="tagB">Bekliyor</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="frame">
+          <div class="ranks" aria-hidden="true"><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+          <div class="bezel marble" id="bezel">
+            <div class="board" id="board" role="grid" aria-label="All Queens Chess 5'e 5 oyun tahtası" aria-rowcount="5" aria-colcount="5"></div>
+          </div>
+          <div class="files" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+        </div>
+      </div>
+
+      <div class="controls" id="controls">
+        <button class="btn" id="undoBtn" type="button">Geri Al</button>
+        <button class="btn" id="hintBtn" type="button">İpucu</button>
+        <button class="btn primary" id="resetBtn" type="button">Yeni Oyun</button>
+      </div>
+    </section>
+
+    <aside class="card sidebar">
+      <div class="status-box" id="statusBox">
+        <div class="status-head">
+          <span>Oyun Durumu</span>
+          <span class="mono" id="moveCount" aria-live="off">0 hamle</span>
+        </div>
+        <div class="status-main" id="statusMain" aria-live="polite">Sıra Yakut Kırmızı oyuncusunda</div>
+        <p class="status-note" id="statusNote">Bir vezir seçerek boş bir kareye ilerle.</p>
+      </div>
+
+      <div class="section-sep">
+        <div class="label">Oyun Modu</div>
+        <div class="seg cols-2" id="modeSeg">
+          <button type="button" data-mode="pvp" class="active">2 Oyuncu</button>
+          <button type="button" data-mode="ai">Bilgisayar</button>
+        </div>
+
+        <div id="aiOptions" style="display:none; margin-top:12px;">
+          <div class="label">Zorluk Seviyesi</div>
+          <div class="seg cols-3" id="diffSeg">
+            <button type="button" data-diff="easy">Kolay</button>
+            <button type="button" data-diff="medium" class="active">Orta</button>
+            <button type="button" data-diff="hard">Zor</button>
+          </div>
+          <div class="label" style="margin-top:12px;">Senin Sıran</div>
+          <div class="seg cols-2" id="sideSeg">
+            <button type="button" data-side="A" class="active">1. Oyuncu (İlk)</button>
+            <button type="button" data-side="B">2. Oyuncu (İkinci)</button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <div class="label">Tahta Yüzeyi</div>
+            <div class="seg cols-2" id="matSeg">
+              <button type="button" data-mat="marble" class="active">Mermer</button>
+              <button type="button" data-mat="wood">Ahşap</button>
+            </div>
+          </div>
+          <div>
+            <div class="label">Başlangıç</div>
+            <div class="seg cols-2" id="layoutSeg">
+              <button type="button" data-layout="classic" class="active">Klasik</button>
+              <button type="button" data-layout="corner">Köşe</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pending-box" id="pendingBox" style="display:none;">
+          <div id="pendingText">Devam eden oyun sıfırlanıp ayar değiştirilsin mi?</div>
+          <div class="pending-actions">
+            <button class="btn primary btn-sm" id="pendingOkBtn" type="button">Onayla</button>
+            <button class="btn btn-sm" id="pendingCancelBtn" type="button">Vazgeç</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-sep">
+        <div class="status-head" style="margin-bottom:6px;">
+          <span>Hamle Kaydı</span>
+          <span class="mono">5×5 Notasyon</span>
+        </div>
+        <div class="log" id="moveLog">
+          <p class="log-empty">Henüz hamle yapılmadı.</p>
+        </div>
+      </div>
+
+      <div class="section-sep" style="font-size:12px; color:var(--muted); line-height:1.55;">
+        <strong style="display:block; color:var(--text); margin-bottom:4px;">Kısa Özet</strong>
+        Vezirler yatay, dikey ve çapraz yönde boş kareler boyunca ilerler; taş yeme veya üzerinden atlama yoktur. Kendi 4 vezirini art arda hizalayan kazanır; aynı konum 3 kez tekrarlanırsa berabere biter.
+      </div>
+    </aside>
+  </main>
+
+  <div class="overlay" id="victoryModal" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal" style="text-align:center;">
+      <h2 id="winTitle">Yakut Kırmızı Kazandı</h2>
+      <p id="winSub" style="font-size:14px; color:var(--muted); line-height:1.55;"></p>
+      <p id="winCoords" class="mono" style="font-size:12px; color:var(--accent);"></p>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="btn" id="inspectBtn" type="button">Tahtayı İncele</button>
+        <button class="btn primary" id="playAgainBtn" type="button">Yeni Oyun Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal">
+      <h2 id="rulesTitle">Oyun Kuralları</h2>
+      <ul>
+        <li><strong>Başlangıç:</strong> 5×5 tahtada her oyuncunun 6 veziri bulunur. İlk hamleyi her zaman birinci oyuncu yapar ve hamleler sırayla oynanır.</li>
+        <li><strong>Vezir Hareketi:</strong> Vezirler yatay, dikey veya çapraz yönde boş kareler boyunca dilediği kadar ilerler. Başka bir taşın üzerinden atlayamaz.</li>
+        <li><strong>Taş Yemek Yok:</strong> Hiçbir taş oyundan çıkarılmaz; tahtada her zaman 12 vezir kalır.</li>
+        <li><strong>Kazanma Koşulu:</strong> Kendi renginden 4 veziri yatay, dikey veya çapraz kesintisiz bir çizgide dizen oyuncu kazanır.</li>
+        <li><strong>Beraberlik:</strong> Sırası gelen oyuncunun oynayabileceği hamle kalmazsa veya aynı tahta konumu 3 kez tekrarlanırsa oyun berabere biter.</li>
+      </ul>
+      <div class="modal-actions">
+        <button class="btn primary" id="closeRulesBtn" type="button">Oyuna Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const N = 5;
+      const STORAGE_KEY = 'all_queens_chess_v1';
+      const START_CLASSIC = ['BABAB', '.....', 'A...B', '.....', 'ABABA'];
+      const START_CORNER  = ['B.B.B', '.B.B.', 'B...A', '.A.A.', 'A.A.A'];
+      const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+      const LINE_DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+      const POS_WEIGHTS = [1,2,3,2,1, 2,5,6,5,2, 3,6,9,6,3, 2,5,6,5,2, 1,2,3,2,1];
+
+      const FOUR_WINDOWS = (() => {
+        const out = [];
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of LINE_DIRS) {
+          const line = []; let ok = true;
+          for (let s = 0; s < 4; s++) {
+            const rr = r + dr * s, cc = c + dc * s;
+            if (rr < 0 || rr >= N || cc < 0 || cc >= N) { ok = false; break; }
+            line.push(rr * N + cc);
+          }
+          if (ok) out.push(line);
+        }
+        return out;
+      })();
+
+      const $ = (id) => document.getElementById(id);
+      let uiDark = true, boardMat = 'marble', layoutMode = 'classic', gameMode = 'pvp', difficulty = 'medium', humanSide = 'A', soundOn = true;
+      let board = [], turn = 'A', selected = null, history = [], moves = [], lastMove = null, hintMove = null, popIdx = null;
+      let winner = null, winLines = [], isDraw = false, drawReason = null;
+      let storageWarning = '';
+      let confirmReset = false, confirmResetTimer = null, pendingConfig = null, pendingTimer = null, aiTimer = null, modalTimer = null;
+      let audioCtx = null, activeModalEl = null, rootFocusEl = null;
+      const cells = [];
+      let winOverlayEl = null;
+
+      const other = (p) => (p === 'A' ? 'B' : 'A');
+      const aiSide = () => other(humanSide);
+      const isCellIdx = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < N * N;
+      const coord = (i) => isCellIdx(i) ? 'ABCDE'.charAt(i % N) + (N - Math.floor(i / N)) : '??';
+      const posKey = (b, t) => b.map((c) => c || '.').join('') + ':' + t;
+      const pName = (p) => {
+        const base = boardMat === 'marble'
+          ? (p === 'A' ? 'Yakut Kırmızı' : 'Oniks Siyah')
+          : (p === 'A' ? 'Fildişi' : 'Abanoz');
+        return gameMode === 'ai' && p === aiSide() ? `Yapay Zekâ (${base})` : base;
+      };
+
+      const svgCache = {};
+      function buildQueenSvg(mat, player) {
+        const gradId = `qf-${mat}-${player}`;
+        const st = mat === 'marble'
+          ? (player === 'A' ? '#5e101b' : '#0b1119')
+          : (player === 'A' ? '#3c2e21' : '#e5dccb');
+        const hi = mat === 'marble'
+          ? (player === 'A' ? '#fff3ec' : '#f1f5f9')
+          : (player === 'A' ? '#ffffff' : '#e2e8f0');
+
+        return `<svg viewBox="0 0 100 100" aria-hidden="true" style="width:100%;height:100%;overflow:visible">
+          <path d="M22 78 Q50 70 78 78 L73 88 Q50 94 27 88 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M29 72 L34 43 Q50 50 66 43 L71 72 Q50 79 29 72 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M26 42 L15 21 L33 34 L38 15 L50 32 L62 15 L67 34 L85 21 L74 42 Q50 51 26 42 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="15" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
+          <circle cx="38" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
+          <circle cx="62" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
+          <circle cx="85" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
+          <path d="M45 31 L50 15 L55 31" fill="url(#${gradId})" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="50" cy="10" r="5.8" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
+          <ellipse cx="44" cy="40" rx="9" ry="2.4" fill="${hi}" opacity="0.34"/>
+        </svg>`;
+      }
+      function queenSvg(player) {
+        const key = `${boardMat}:${player}`;
+        if (!svgCache[key]) svgCache[key] = buildQueenSvg(boardMat, player);
+        return svgCache[key];
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            schemaVersion: 1,
+            uiDark, boardMat, layoutMode, gameMode, difficulty, humanSide, soundOn,
+            board, turn, history, moves, lastMove, winner, winLines, isDraw, drawReason
+          }));
+          storageWarning = '';
+        } catch {
+          storageWarning = 'Oyun kaydedilemedi. Tarayıcı depolama alanını kontrol et.';
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const d = JSON.parse(raw);
+          if (!d || typeof d !== 'object') return false;
+          const schemaVersion = d.schemaVersion === undefined ? 0 : d.schemaVersion;
+          if (schemaVersion !== 0 && schemaVersion !== 1) return false;
+          if (d.layoutMode !== 'classic' && d.layoutMode !== 'corner') return false;
+          if (!Array.isArray(d.board) || d.board.length !== 25) return false;
+          if (!d.board.every((c) => c === null || c === 'A' || c === 'B')) return false;
+          const hasSixPerSide = (b) =>
+            b.filter((c) => c === 'A').length === 6 &&
+            b.filter((c) => c === 'B').length === 6;
+          if (!hasSixPerSide(d.board)) return false;
+          if (d.turn !== 'A' && d.turn !== 'B') return false;
+          const validMove = (m) => (
+            m && typeof m === 'object' &&
+            isCellIdx(m.from) && isCellIdx(m.to) &&
+            (m.p === 'A' || m.p === 'B') &&
+            typeof m.n === 'number' && Number.isInteger(m.n) && m.n >= 1
+          );
+          const validLast = (l) => (
+            l === null || (
+              l && typeof l === 'object' &&
+              isCellIdx(l.from) && isCellIdx(l.to) &&
+              (l.p === 'A' || l.p === 'B')
+            )
+          );
+          const validSnap = (h) => (
+            h && typeof h === 'object' &&
+            Array.isArray(h.board) && h.board.length === 25 &&
+            h.board.every((c) => c === null || c === 'A' || c === 'B') &&
+            hasSixPerSide(h.board) &&
+            (h.turn === 'A' || h.turn === 'B') &&
+            Array.isArray(h.moves) && h.moves.every(validMove) &&
+            (h.lastMove === undefined || validLast(h.lastMove))
+          );
+          if (!Array.isArray(d.moves) || !d.moves.every(validMove)) return false;
+          if (!Array.isArray(d.history) || !d.history.every(validSnap)) return false;
+          if (d.history.length !== d.moves.length) return false;
+          const sameMove = (a, b) => a && b &&
+            a.from === b.from && a.to === b.to && a.p === b.p;
+          const sameLastMove = (a, b) => (!a && !b) || sameMove(a, b);
+          const sameBoard = (a, b) =>
+            Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+            a.every((cell, index) => cell === b[index]);
+          if (!Array.isArray(d.winLines) || !d.winLines.every((l) => Array.isArray(l) && l.length === 4 && l.every(isCellIdx))) return false;
+          if (d.lastMove !== null && !validLast(d.lastMove)) return false;
+          if (d.winner !== null && d.winner !== 'A' && d.winner !== 'B') return false;
+          if (typeof d.isDraw !== 'boolean') return false;
+          if (d.drawReason !== null && d.drawReason !== 'repetition' && d.drawReason !== 'stalemate') return false;
+
+          const startRows = d.layoutMode === 'corner' ? START_CORNER : START_CLASSIC;
+          const startBoard = startRows.join('').split('').map((cell) => cell === '.' ? null : cell);
+          let replayBoard = d.moves.length ? d.history[0].board.slice() : startBoard;
+          let replayTurn = 'A';
+          let replayLastMove = null;
+          const replayMoves = [];
+          let replayWinner = null, replayWinLines = [], replayIsDraw = false, replayDrawReason = null;
+
+          if (d.moves.length) {
+            const first = d.history[0];
+            if (!sameBoard(first.board, startBoard)) return false;
+            if (first.turn !== 'A' || first.moves.length !== 0 ||
+                (first.lastMove !== null && first.lastMove !== undefined)) return false;
+            if (findWinLines(replayBoard, 'A').length || findWinLines(replayBoard, 'B').length) return false;
+            if (!allMoves(replayBoard, 'A').length) return false;
+          } else {
+            if (!sameBoard(d.board, startBoard) || d.turn !== 'A' ||
+                d.lastMove !== null || d.winner !== null || d.winLines.length ||
+                d.isDraw || d.drawReason !== null) return false;
+          }
+
+          for (let i = 0; i < d.moves.length; i++) {
+            const move = d.moves[i], snap = d.history[i];
+            if (!sameBoard(snap.board, replayBoard) || snap.turn !== replayTurn) return false;
+            if (move.n !== i + 1 || move.p !== replayTurn || replayBoard[move.from] !== replayTurn) return false;
+            if (snap.moves.length !== i || JSON.stringify(snap.moves) !== JSON.stringify(replayMoves)) return false;
+            if (snap.lastMove !== undefined && !sameLastMove(snap.lastMove, replayLastMove)) return false;
+            if (replayWinner || replayIsDraw || !allMoves(replayBoard, replayTurn).length) return false;
+            if (!legalMoves(replayBoard, move.from).includes(move.to)) return false;
+
+            replayBoard[move.to] = replayBoard[move.from];
+            replayBoard[move.from] = null;
+            replayMoves.push(move);
+            replayLastMove = move;
+
+            const lines = findWinLines(replayBoard, move.p);
+            if (lines.length) {
+              replayWinner = move.p;
+              replayWinLines = lines;
+            } else {
+              const nextTurn = other(move.p);
+              if (!allMoves(replayBoard, nextTurn).length) {
+                replayTurn = nextTurn;
+                replayIsDraw = true;
+                replayDrawReason = 'stalemate';
+              } else {
+                const nextKey = posKey(replayBoard, nextTurn);
+                let repeats = 1;
+                for (let j = 0; j <= i; j++) {
+                  if (posKey(d.history[j].board, d.history[j].turn) === nextKey) repeats++;
+                }
+                replayTurn = nextTurn;
+                if (repeats >= 3) {
+                  replayIsDraw = true;
+                  replayDrawReason = 'repetition';
+                }
+              }
+            }
+          }
+
+          if (!sameBoard(d.board, replayBoard) || d.turn !== replayTurn ||
+              !sameLastMove(d.lastMove, replayLastMove) ||
+              d.winner !== replayWinner ||
+              JSON.stringify(d.winLines) !== JSON.stringify(replayWinLines) ||
+              d.isDraw !== replayIsDraw || d.drawReason !== replayDrawReason) return false;
+          uiDark = typeof d.uiDark === 'boolean' ? d.uiDark : true;
+          boardMat = d.boardMat === 'wood' ? 'wood' : 'marble';
+          layoutMode = d.layoutMode === 'corner' ? 'corner' : 'classic';
+          gameMode = d.gameMode === 'ai' ? 'ai' : 'pvp';
+          difficulty = ['easy', 'medium', 'hard'].includes(d.difficulty) ? d.difficulty : 'medium';
+          humanSide = d.humanSide === 'B' ? 'B' : 'A';
+          soundOn = typeof d.soundOn === 'boolean' ? d.soundOn : true;
+          board = d.board;
+          turn = d.turn;
+          history = d.history;
+          moves = d.moves;
+          lastMove = d.lastMove ?? null;
+          winner = d.winner === 'A' || d.winner === 'B' ? d.winner : null;
+          winLines = d.winLines;
+          isDraw = Boolean(d.isDraw);
+          drawReason = d.drawReason === 'repetition' || d.drawReason === 'stalemate' ? d.drawReason : null;
+          if (schemaVersion === 0) saveState();
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function legalMoves(b, from) {
+        const out = [], r = Math.floor(from / N), c = from % N;
+        for (const [dr, dc] of DIRS) {
+          let rr = r + dr, cc = c + dc;
+          while (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr * N + cc] === null) {
+            out.push(rr * N + cc);
+            rr += dr; cc += dc;
+          }
+        }
+        return out;
+      }
+
+      function allMoves(b, p) {
+        const out = [];
+        for (let i = 0; i < b.length; i++) if (b[i] === p) for (const to of legalMoves(b, i)) out.push({ from: i, to });
+        return out;
+      }
+
+      function findWinLines(b, p) {
+        const lines = [];
+        for (const w of FOUR_WINDOWS) if (w.every((idx) => b[idx] === p)) lines.push(w);
+        return lines;
+      }
+
+      function hasWin(b, p) {
+        for (const w of FOUR_WINDOWS) if (w.every((idx) => b[idx] === p)) return true;
+        return false;
+      }
+
+      function hasImmediateWin(b, p) {
+        for (const m of allMoves(b, p)) {
+          const piece = b[m.from];
+          b[m.to] = piece;
+          b[m.from] = null;
+          const won = hasWin(b, p);
+          b[m.from] = piece;
+          b[m.to] = null;
+          if (won) return true;
+        }
+        return false;
+      }
+
+      function evalBoard(b, ai) {
+        const opp = other(ai); let score = 0;
+        for (const w of FOUR_WINDOWS) {
+          let ac = 0, oc = 0;
+          for (const idx of w) { if (b[idx] === ai) ac++; else if (b[idx] === opp) oc++; }
+          if (ac === 4) return 100000; if (oc === 4) return -100000;
+          if (oc === 0) score += ac === 3 ? 220 : ac === 2 ? 32 : ac === 1 ? 4 : 0;
+          else if (ac === 0) score -= oc === 3 ? 240 : oc === 2 ? 34 : oc === 1 ? 4 : 0;
+        }
+        for (let i = 0; i < b.length; i++) {
+          if (b[i] === ai) score += POS_WEIGHTS[i];
+          else if (b[i] === opp) score -= POS_WEIGHTS[i];
+        }
+        return score;
+      }
+
+      function orderMoves(b, list, p) {
+        return list.map((m) => {
+          const piece = b[m.from]; b[m.to] = piece; b[m.from] = null;
+          const win = hasWin(b, p);
+          const q = (win ? 10000 : 0) + POS_WEIGHTS[m.to] - POS_WEIGHTS[m.from] * 0.3;
+          b[m.from] = piece; b[m.to] = null;
+          return { m, q };
+        }).sort((a, b2) => b2.q - a.q).map((x) => x.m);
+      }
+
+      function isRepeatedSearchPosition(b, sideToMove, pathKeys) {
+        const key = posKey(b, sideToMove);
+        let count = 1;
+        for (const snap of history) {
+          if (posKey(snap.board, snap.turn) === key) count++;
+        }
+        for (const pathKey of pathKeys) {
+          if (pathKey === key) count++;
+        }
+        return count >= 3;
+      }
+
+      function minimax(b, depth, alpha, beta, maxing, ai, lastP, pathKeys = [], metrics = null) {
+        if (metrics) metrics.positions++;
+        if (hasWin(b, lastP)) return lastP === ai ? 100000 + depth * 100 : -100000 - depth * 100;
+        const cur = maxing ? ai : other(ai);
+        if (isRepeatedSearchPosition(b, cur, pathKeys)) return 0;
+        const raw = allMoves(b, cur);
+        if (!raw.length) return 0;
+        if (depth === 0) return evalBoard(b, ai);
+        const currentKey = posKey(b, cur);
+        const nextPath = pathKeys.concat(currentKey);
+        const list = depth >= 2 ? orderMoves(b, raw, cur) : raw;
+        if (maxing) {
+          let best = -Infinity;
+          for (const m of list) {
+            const p = b[m.from]; b[m.to] = p; b[m.from] = null;
+            best = Math.max(best, minimax(b, depth - 1, alpha, beta, false, ai, cur, nextPath, metrics));
+            b[m.from] = p; b[m.to] = null;
+            alpha = Math.max(alpha, best); if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (const m of list) {
+            const p = b[m.from]; b[m.to] = p; b[m.from] = null;
+            best = Math.min(best, minimax(b, depth - 1, alpha, beta, true, ai, cur, nextPath, metrics));
+            b[m.from] = p; b[m.to] = null;
+            beta = Math.min(beta, best); if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      function bestMove(b, ai, diff) {
+        let metrics = null, startedAt = 0, finish = null;
+        if (window.__AQC_TEST_HOOKS__) {
+          metrics = { difficulty: diff, positions: 0 };
+          startedAt = performance.now();
+          finish = (move) => {
+            metrics.elapsedMs = performance.now() - startedAt;
+            window.__AQC_LAST_AI_STATS = { ...metrics };
+            return move;
+          };
+        }
+        const work = b.slice(), raw = allMoves(work, ai);
+        if (!raw.length) return finish ? finish(null) : null;
+        for (const m of raw) {
+          if (metrics) metrics.positions++;
+          const p = work[m.from]; work[m.to] = p; work[m.from] = null;
+          const won = hasWin(work, ai);
+          work[m.from] = p; work[m.to] = null;
+          if (won) return finish ? finish(m) : m;
+        }
+        const rootKey = posKey(work, ai);
+        if (diff === 'easy') {
+          const scored = raw.map((m) => {
+            if (metrics) metrics.positions++;
+            const p = work[m.from]; work[m.to] = p; work[m.from] = null;
+            const repeated = isRepeatedSearchPosition(work, other(ai), [rootKey]);
+            const opponentCanWinNext = !repeated && hasImmediateWin(work, other(ai));
+            const v = repeated ? 0 : opponentCanWinNext ? -Infinity :
+              evalBoard(work, ai) + (Math.random() * 24 - 12);
+            work[m.from] = p; work[m.to] = null;
+            return { m, v };
+          }).sort((a, b2) => b2.v - a.v);
+          const safe = scored.filter((item) => item.v > -Infinity);
+          const choices = safe.length ? safe : scored;
+          const choice = choices[Math.floor(Math.random() * Math.min(3, choices.length))].m;
+          return finish ? finish(choice) : choice;
+        }
+        const depth = diff === 'hard' ? 3 : 2;
+        const list = orderMoves(work, raw, ai);
+        let top = -Infinity, alpha = -Infinity, picks = [];
+        for (const m of list) {
+          const p = work[m.from]; work[m.to] = p; work[m.from] = null;
+          const s = minimax(work, depth, alpha - 1, Infinity, false, ai, ai, [rootKey], metrics);
+          work[m.from] = p; work[m.to] = null;
+          if (s > top) { top = s; alpha = s; picks = [m]; } else if (s === top) picks.push(m);
+        }
+        const choice = picks[Math.floor(Math.random() * picks.length)];
+        return finish ? finish(choice) : choice;
+      }
+
+      if (window.__AQC_TEST_HOOKS__) {
+        window.__AQC_TEST_AI__ = {
+          legalMoves: allMoves,
+          hasWin,
+          positionKey: posKey,
+          bestMoveFor(boardForSearch, side, difficulty, pastPositions) {
+            const savedHistory = history;
+            history = pastPositions;
+            try {
+              return bestMove(boardForSearch, side, difficulty);
+            } finally {
+              history = savedHistory;
+            }
+          }
+        };
+      }
+
+      function sound(type) {
+        if (!soundOn) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const notes = type === 'win'
+            ? [[523.25,0,.28,.11,'sine'],[659.25,.1,.28,.11,'sine'],[783.99,.2,.3,.11,'sine'],[1046.5,.31,.42,.13,'sine']]
+            : type === 'draw' ? [[440,0,.2,.08,'triangle'],[392,.14,.28,.08,'triangle']]
+            : type === 'move' ? [[420,0,.09,.06,'triangle'],[560,.045,.11,.055,'triangle']]
+            : type === 'undo' ? [[520,0,.08,.05,'triangle'],[390,.05,.1,.05,'triangle']]
+            : type === 'select' ? [[640,0,.07,.045,'sine']]
+            : [[190,0,.09,.045,'triangle']];
+          for (const [f, d, dur, g, w] of notes) {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = w; osc.frequency.setValueAtTime(f, now + d);
+            gain.gain.setValueAtTime(0.0001, now + d);
+            gain.gain.exponentialRampToValueAtTime(g, now + d + 0.014);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + d + dur);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + d); osc.stop(now + d + dur + 0.02);
+          }
+        } catch {}
+      }
+
+      let confettiRaf = 0;
+      function launchConfetti() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const canvas = $('confetti'), ctx = canvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const colors = ['#f3d188','#fff4d8','#d94b56','#7b92ad','#e8b85f','#f6f1e8'];
+        let parts = Array.from({ length: 160 }, (_, i) => ({
+          x: innerWidth * (0.12 + Math.random() * 0.76), y: -24 - Math.random() * innerHeight * 0.55,
+          vx: (Math.random() - 0.5) * 4.8, vy: 2.2 + Math.random() * 4.6,
+          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.18,
+          size: 5 + Math.random() * 7, color: colors[i % colors.length], life: 170 + Math.random() * 75
+        }));
+        cancelAnimationFrame(confettiRaf);
+        const tick = () => {
+          ctx.clearRect(0, 0, innerWidth, innerHeight);
+          parts = parts.filter((p) => p.life-- > 0 && p.y < innerHeight + 30);
+          for (const p of parts) {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.04; p.rot += p.vr;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            ctx.fillStyle = p.color; ctx.fillRect(-p.size/2, -p.size/3, p.size, p.size * 0.65); ctx.restore();
+          }
+          if (parts.length) confettiRaf = requestAnimationFrame(tick);
+          else ctx.clearRect(0, 0, innerWidth, innerHeight);
+        };
+        tick();
+      }
+
+      function clearConfetti() {
+        cancelAnimationFrame(confettiRaf);
+        const c = $('confetti');
+        c.getContext('2d').clearRect(0, 0, c.width, c.height);
+      }
+
+      function setBackgroundInert(inert) {
+        $('appHeader').inert = inert;
+        $('appMain').inert = inert;
+      }
+
+      // Modal management: preserve rootFocusEl across modal swaps, inert background, Escape & Tab trap
+      function openModal(el, focusSelector) {
+        if (!activeModalEl) {
+          rootFocusEl = document.activeElement;
+        } else if (activeModalEl !== el) {
+          activeModalEl.classList.remove('show');
+        }
+        activeModalEl = el;
+        el.classList.add('show');
+        setBackgroundInert(true);
+        const target = el.querySelector(focusSelector);
+        if (target) target.focus();
+      }
+
+      function closeModals() {
+        if (!activeModalEl) return;
+        activeModalEl.classList.remove('show');
+        activeModalEl = null;
+        setBackgroundInert(false);
+        if (rootFocusEl && rootFocusEl.isConnected && rootFocusEl.offsetParent !== null) {
+          rootFocusEl.focus();
+        }
+        rootFocusEl = null;
+      }
+
+      const FOCUS_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+      document.addEventListener('keydown', (e) => {
+        if (!activeModalEl) {
+          if (e.key === 'Escape' && (pendingConfig || confirmReset)) {
+            setPendingConfig(null);
+            setConfirmReset(false);
+            render();
+          }
+          return;
+        }
+        if (e.key === 'Escape') { closeModals(); return; }
+        if (e.key === 'Tab') {
+          const focusable = Array.from(activeModalEl.querySelectorAll(FOCUS_SELECTOR));
+          if (!focusable.length) return;
+          const first = focusable[0], last = focusable[focusable.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
+
+      function setConfirmReset(val) {
+        clearTimeout(confirmResetTimer);
+        confirmReset = val;
+        if (val) {
+          confirmResetTimer = setTimeout(() => {
+            confirmReset = false;
+            render();
+          }, 4500);
+        }
+      }
+
+      function setPendingConfig(cfg) {
+        clearTimeout(pendingTimer);
+        pendingConfig = cfg;
+        if (cfg) {
+          pendingTimer = setTimeout(() => {
+            pendingConfig = null;
+            render();
+          }, 5000);
+        }
+      }
+
+      function requestConfigChange(cfg) {
+        const over = Boolean(winner || isDraw);
+        if (moves.length > 0 && !over) {
+          const wasOpen = Boolean(pendingConfig);
+          setPendingConfig(cfg);
+          render();
+          if (!wasOpen) {
+            $('pendingBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return;
+        }
+        applyConfigAndRestart(cfg);
+      }
+
+      function applyConfigAndRestart(cfg) {
+        if (cfg.gameMode) gameMode = cfg.gameMode;
+        if (cfg.humanSide) humanSide = cfg.humanSide;
+        if (cfg.layoutMode) layoutMode = cfg.layoutMode;
+        setPendingConfig(null);
+        newGame();
+      }
+
+      function buildBoard() {
+        const boardEl = $('board');
+        boardEl.innerHTML = '';
+        cells.length = 0;
+        for (let r = 0; r < N; r++) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'board-row';
+          rowEl.setAttribute('role', 'row');
+          rowEl.setAttribute('aria-rowindex', String(r + 1));
+          for (let c = 0; c < N; c++) {
+            const idx = r * N + c;
+            const wrap = document.createElement('div');
+            wrap.className = 'gridcell';
+            wrap.setAttribute('role', 'gridcell');
+            wrap.setAttribute('aria-rowindex', String(r + 1));
+            wrap.setAttribute('aria-colindex', String(c + 1));
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cell';
+            btn.addEventListener('click', () => tap(idx));
+            btn.addEventListener('keydown', (e) => {
+              let nr = r, nc = c;
+              if (e.key === 'ArrowUp') nr = Math.max(0, r - 1);
+              else if (e.key === 'ArrowDown') nr = Math.min(N - 1, r + 1);
+              else if (e.key === 'ArrowLeft') nc = Math.max(0, c - 1);
+              else if (e.key === 'ArrowRight') nc = Math.min(N - 1, c + 1);
+              else return;
+              e.preventDefault();
+              cells[nr * N + nc].focus();
+            });
+            wrap.appendChild(btn);
+            rowEl.appendChild(wrap);
+            cells.push(btn);
+          }
+          boardEl.appendChild(rowEl);
+        }
+        const ns = 'http://www.w3.org/2000/svg';
+        winOverlayEl = document.createElementNS(ns, 'svg');
+        winOverlayEl.setAttribute('viewBox', '0 0 500 500');
+        winOverlayEl.setAttribute('class', 'win-svg');
+        winOverlayEl.setAttribute('aria-hidden', 'true');
+        boardEl.appendChild(winOverlayEl);
+      }
+
+      function scheduleAiTurn() {
+        clearTimeout(aiTimer);
+        if (gameMode === 'ai' && !winner && !isDraw && turn === aiSide()) {
+          aiTimer = setTimeout(() => {
+            const m = bestMove(board, aiSide(), difficulty);
+            if (m) doMove(m.from, m.to);
+          }, 460);
+        }
+      }
+
+      function newGame() {
+        clearTimeout(aiTimer); clearTimeout(modalTimer); clearConfetti();
+        setConfirmReset(false); setPendingConfig(null);
+        const rows = layoutMode === 'classic' ? START_CLASSIC : START_CORNER;
+        board = [];
+        for (const row of rows) for (const ch of row) board.push(ch === '.' ? null : ch);
+        turn = 'A'; selected = null; history = []; moves = []; lastMove = null;
+        hintMove = null; popIdx = null; winner = null; winLines = []; isDraw = false; drawReason = null;
+        closeModals();
+        saveState();
+        render();
+        scheduleAiTurn();
+      }
+
+      function doMove(from, to) {
+        const p = board[from];
+        history.push({ board: board.slice(), turn, lastMove, moves: moves.slice() });
+        board[to] = p; board[from] = null;
+        moves.push({ n: moves.length + 1, p, from, to });
+        lastMove = { from, to, p }; popIdx = to; selected = null; hintMove = null;
+        setConfirmReset(false); setPendingConfig(null);
+
+        const lines = findWinLines(board, p);
+        if (lines.length) {
+          winner = p; winLines = lines; sound('win'); launchConfetti(); saveState(); render();
+          const summary = lines.length > 1
+            ? `${moves.length} hamle · ${lines.length} kazanma çizgisi`
+            : `${moves.length} hamle · ${lines[0].map(coord).join(' · ')}`;
+          modalTimer = setTimeout(() => {
+            $('winTitle').textContent = `${pName(p)} Kazandı`;
+            $('winSub').textContent = `${pName(p)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            $('winCoords').textContent = summary;
+            openModal($('victoryModal'), '#playAgainBtn');
+          }, 650);
+          return;
+        }
+
+        const next = other(p);
+        if (!allMoves(board, next).length) {
+          turn = next; isDraw = true; drawReason = 'stalemate'; sound('draw'); saveState(); render();
+          modalTimer = setTimeout(() => {
+            $('winTitle').textContent = 'Oyun Berabere';
+            $('winSub').textContent = 'Sırası gelen oyuncunun oynayabileceği hiçbir hamle kalmadı.';
+            $('winCoords').textContent = `${moves.length} hamle`;
+            openModal($('victoryModal'), '#playAgainBtn');
+          }, 500);
+          return;
+        }
+
+        const nextKey = posKey(board, next);
+        let reps = 1;
+        for (const snap of history) if (posKey(snap.board, snap.turn) === nextKey) reps++;
+        if (reps >= 3) {
+          turn = next; isDraw = true; drawReason = 'repetition'; sound('draw'); saveState(); render();
+          modalTimer = setTimeout(() => {
+            $('winTitle').textContent = 'Oyun Berabere';
+            $('winSub').textContent = 'Aynı tahta konumu 3 kez tekrarlandığı için oyun berabere sonuçlandı.';
+            $('winCoords').textContent = `${moves.length} hamle`;
+            openModal($('victoryModal'), '#playAgainBtn');
+          }, 500);
+          return;
+        }
+
+        turn = next; sound('move'); saveState(); render();
+        scheduleAiTurn();
+      }
+
+      function tap(idx) {
+        if (winner || isDraw || (gameMode === 'ai' && turn === aiSide())) return;
+        const targets = selected !== null ? legalMoves(board, selected) : [];
+        if (selected !== null && targets.includes(idx)) { doMove(selected, idx); return; }
+        if (board[idx] === turn) {
+          selected = selected === idx ? null : idx;
+          hintMove = null; sound('select'); render();
+        } else if (selected !== null) {
+          selected = null; hintMove = null; sound('invalid'); render();
+        }
+      }
+
+      function syncSettingsUi() {
+        document.documentElement.classList.toggle('dark', uiDark);
+        $('themeBtn').textContent = uiDark ? 'Tema: Koyu' : 'Tema: Açık';
+        $('soundBtn').textContent = soundOn ? 'Ses: Açık' : 'Ses: Kapalı';
+        $('modeSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.mode === gameMode));
+        $('aiOptions').style.display = gameMode === 'ai' ? 'block' : 'none';
+        $('diffSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.diff === difficulty));
+        $('sideSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.side === humanSide));
+        $('matSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.mat === boardMat));
+        $('layoutSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.layout === layoutMode));
+        $('pendingBox').style.display = pendingConfig ? 'block' : 'none';
+        if (pendingConfig) {
+          const label = pendingConfig.gameMode
+            ? 'Oyun modu'
+            : pendingConfig.humanSide
+            ? 'Oyuncu sırası'
+            : 'Başlangıç düzeni';
+          $('pendingText').textContent = `Devam eden oyun sıfırlanıp ${label.toLowerCase()} değiştirilsin mi?`;
+        }
+      }
+
+      function render() {
+        if (confirmReset && !moves.length) setConfirmReset(false);
+        syncSettingsUi();
+        $('bezel').className = `bezel ${boardMat}`;
+        const targets = selected !== null ? legalMoves(board, selected) : [];
+        const startRows = layoutMode === 'classic' ? START_CLASSIC : START_CORNER;
+        const winSet = new Set(winLines.flat());
+        const over = Boolean(winner || isDraw);
+        const aiBusy = gameMode === 'ai' && !over && turn === aiSide();
+
+        for (let i = 0; i < N * N; i++) {
+          const r = Math.floor(i / N), c = i % N, darkSq = (r + c) % 2 === 1;
+          const p = board[i], isTarget = targets.includes(i), isWin = winSet.has(i);
+          const startingSide = startRows[r][c] === '.' ? null : startRows[r][c];
+          const btn = cells[i];
+          btn.className = `cell ${boardMat}-${darkSq ? 'dark' : 'light'}`;
+          if (selected === i) btn.classList.add('selected');
+          if (isTarget) btn.classList.add('target');
+          if (lastMove && (lastMove.from === i || lastMove.to === i) && selected !== i && !isWin) btn.classList.add('last');
+          if (isWin) btn.classList.add('win');
+          if (!over && !aiBusy && (p === turn || isTarget)) btn.classList.add('clickable');
+          if (startingSide) btn.setAttribute('data-starting-side', startingSide);
+          else btn.removeAttribute('data-starting-side');
+          const startColor = startingSide === 'A' ? 'Kırmızı' : startingSide === 'B' ? 'Siyah' : '';
+          btn.setAttribute('aria-label', `${coord(i)}: ${p ? pName(p) + ' veziri' : 'boş'}${isTarget ? ', gidilebilir' : ''}${startColor ? `, ${startColor} başlangıç yuvası` : ''}`);
+
+          let html = '';
+          if (startingSide) {
+            const markerColor = startingSide === 'A' ? 'red' : 'black';
+            html += `<span class="placement-marker placement-marker-${markerColor}" aria-hidden="true"></span>`;
+          }
+          if (hintMove && (hintMove.from === i || hintMove.to === i) && !isWin) {
+            html += '<span class="hint-ring" aria-hidden="true"></span>';
+          }
+          if (p) {
+            html += `<span class="piece${popIdx === i ? ' pop' : ''}">${queenSvg(p)}</span>`;
+          }
+          btn.innerHTML = html;
+        }
+
+        if (winLines.length) {
+          winOverlayEl.innerHTML = winLines.map((line) => {
+            const s = line[0], e = line[3];
+            const x1 = (s % N) * 100 + 50, y1 = Math.floor(s / N) * 100 + 50;
+            const x2 = (e % N) * 100 + 50, y2 = Math.floor(e / N) * 100 + 50;
+            return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fbbf24" stroke-width="12" stroke-linecap="round" stroke-opacity="0.45"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fffbeb" stroke-width="4.5" stroke-linecap="round" stroke-opacity="0.92"/>`;
+          }).join('');
+        } else {
+          winOverlayEl.innerHTML = '';
+        }
+
+        $('avatarA').innerHTML = queenSvg('A');
+        $('avatarB').innerHTML = queenSvg('B');
+        $('nameA').textContent = pName('A');
+        $('nameB').textContent = pName('B');
+        $('cardA').classList.toggle('active', (!over && turn === 'A') || winner === 'A');
+        $('cardB').classList.toggle('active', (!over && turn === 'B') || winner === 'B');
+        $('tagA').textContent = winner === 'A' ? 'Kazandı' : isDraw ? 'Berabere' : turn === 'A' ? (aiBusy && aiSide() === 'A' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
+        $('tagB').textContent = winner === 'B' ? 'Kazandı' : isDraw ? 'Berabere' : turn === 'B' ? (aiBusy && aiSide() === 'B' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
+
+        $('statusBox').className = 'status-box' + (over ? ' over' : '');
+        $('moveCount').textContent = `${moves.length} hamle`;
+        $('statusMain').setAttribute('aria-live', aiBusy ? 'off' : 'polite');
+        $('statusMain').textContent = winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
+        const winDetail = winLines.length > 1
+          ? `${winLines.length} kazanma çizgisi tamamlandı.`
+          : winLines.length === 1
+          ? `4 vezir aynı çizgide (${winLines[0].map(coord).join(' · ')})`
+          : '';
+        $('statusNote').textContent = winner
+          ? winDetail
+          : isDraw ? (drawReason === 'repetition' ? 'Aynı tahta konumu 3 kez tekrarlandı.' : `${pName(turn)} için geçerli hamle kalmadı.`)
+          : hintMove ? `Önerilen hamle: ${coord(hintMove.from)} → ${coord(hintMove.to)}`
+          : lastMove ? `Son hamle: ${coord(lastMove.from)} → ${coord(lastMove.to)}`
+          : 'Bir vezir seçerek boş bir kareye ilerle.';
+        if (storageWarning) $('statusNote').textContent = storageWarning;
+
+        const blockUndoAfterAiOpening = gameMode === 'ai' && humanSide === 'B' && history.length <= 1 && !over;
+        $('undoBtn').disabled = !history.length || aiBusy || blockUndoAfterAiOpening;
+        $('hintBtn').disabled = over || aiBusy;
+        $('resetBtn').textContent = confirmReset ? 'Sıfırlamayı Onayla' : 'Yeni Oyun';
+
+        const logEl = $('moveLog');
+        if (!moves.length) {
+          logEl.innerHTML = '<p class="log-empty">Henüz hamle yapılmadı.</p>';
+        } else {
+          logEl.innerHTML = '<ol>' + moves.map((m) =>
+            `<li><span><span class="mono" style="color:var(--muted);margin-right:8px;">${String(m.n).padStart(2,'0')}.</span>${pName(m.p)}</span><span class="mono" style="font-weight:600;">${coord(m.from)} → ${coord(m.to)}</span></li>`
+          ).join('') + '</ol>';
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+        popIdx = null;
+      }
+
+      $('undoBtn').addEventListener('click', () => {
+        const over = Boolean(winner || isDraw);
+        if (!history.length || (gameMode === 'ai' && !over && turn === aiSide())) return;
+        clearTimeout(aiTimer); clearTimeout(modalTimer); clearConfetti();
+        setConfirmReset(false); setPendingConfig(null);
+        let targetIdx = history.length - 1;
+        if (gameMode === 'ai' && targetIdx > 0 && history[targetIdx].turn !== humanSide) {
+          targetIdx--;
+        }
+        const snap = history[targetIdx];
+        history = history.slice(0, targetIdx);
+        board = snap.board; turn = snap.turn; lastMove = snap.lastMove; moves = snap.moves;
+        selected = null; hintMove = null; winner = null; winLines = []; isDraw = false; drawReason = null;
+        closeModals();
+        sound('undo'); saveState(); render();
+        scheduleAiTurn();
+      });
+
+      $('hintBtn').addEventListener('click', () => {
+        if (winner || isDraw || (gameMode === 'ai' && turn === aiSide())) return;
+        const s = bestMove(board, turn, 'hard');
+        if (s) { selected = s.from; hintMove = s; sound('select'); render(); }
+      });
+
+      $('resetBtn').addEventListener('click', () => {
+        if (moves.length && !winner && !isDraw && !confirmReset) {
+          setConfirmReset(true); render(); return;
+        }
+        newGame();
+      });
+
+      $('playAgainBtn').addEventListener('click', newGame);
+      $('inspectBtn').addEventListener('click', closeModals);
+      $('rulesBtn').addEventListener('click', () => openModal($('rulesModal'), '#closeRulesBtn'));
+      $('closeRulesBtn').addEventListener('click', closeModals);
+      $('rulesModal').addEventListener('click', (e) => { if (e.target === $('rulesModal')) closeModals(); });
+      $('victoryModal').addEventListener('click', (e) => { if (e.target === $('victoryModal')) closeModals(); });
+
+      $('soundBtn').addEventListener('click', () => {
+        soundOn = !soundOn;
+        saveState();
+        render();
+        if (soundOn) sound('select');
+      });
+
+      $('themeBtn').addEventListener('click', () => {
+        uiDark = !uiDark;
+        saveState();
+        render();
+      });
+
+      $('modeSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-mode]');
+        if (!b || b.dataset.mode === gameMode) return;
+        requestConfigChange({ gameMode: b.dataset.mode });
+      });
+
+      $('diffSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-diff]');
+        if (!b) return;
+        difficulty = b.dataset.diff;
+        saveState();
+        render();
+      });
+
+      $('sideSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-side]');
+        if (!b || b.dataset.side === humanSide) return;
+        requestConfigChange({ humanSide: b.dataset.side });
+      });
+
+      $('matSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-mat]');
+        if (!b) return;
+        boardMat = b.dataset.mat;
+        saveState();
+        render();
+      });
+
+      $('layoutSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-layout]');
+        if (!b || b.dataset.layout === layoutMode) return;
+        requestConfigChange({ layoutMode: b.dataset.layout });
+      });
+
+      $('pendingOkBtn').addEventListener('click', () => {
+        if (pendingConfig) applyConfigAndRestart(pendingConfig);
+      });
+
+      $('pendingCancelBtn').addEventListener('click', () => {
+        setPendingConfig(null);
+        render();
+      });
+
+      buildBoard();
+      if (loadState()) {
+        render();
+        if (winner || isDraw) {
+          if (winner) {
+            $('winTitle').textContent = `${pName(winner)} Kazandı`;
+            $('winSub').textContent = `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            $('winCoords').textContent = winLines.length
+              ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
+              : '';
+          } else {
+            $('winTitle').textContent = 'Oyun Berabere';
+            $('winSub').textContent = drawReason === 'repetition'
+              ? 'Aynı tahta konumu 3 kez tekrarlandığı için oyun berabere sonuçlandı.'
+              : 'Sırası gelen oyuncunun oynayabileceği hiçbir hamle kalmadı.';
+            $('winCoords').textContent = `${moves.length} hamle`;
+          }
+          openModal($('victoryModal'), '#playAgainBtn');
+        }
+        scheduleAiTurn();
+      } else {
+        newGame();
+      }
+    })();
+  </script>
+</body>
+</html>
+
+
