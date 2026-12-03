@@ -48,7 +48,7 @@ Aşağıdaki envanter 2026-12-03 tarihinde GitHub API üzerinden `main` dalında
 
 ### GitHub Actions
 - [x] `.github/workflows/ci.yml` — ana CI iş akışı.
-- [x] `.github/workflows/generate-lockfile.yml` — şu anda main dalında mevcut. `package-lock.json` da main'de bulunduğundan geçici workflow artık gerekli değil; DEV.md §5 uyarınca kaldırma için Issue #4'te ön onay kaydı oluşturuldu ve ayrı, tek amaçlı PR hazırlanıyor.
+- [x] `.github/workflows/generate-lockfile.yml` — main'de mevcut; `package-lock.json` main'de bulunduğundan artık gereksiz. Issue #4'te ön onay alındı; yalnızca bu dosyayı kaldıran [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) açık, CI bekleniyor.
 - `tests.yml` eski iş akışı yeni depoya taşınmadı; test işlevleri yeni `ci.yml` tarafından karşılanıyor.
 
 ### Bilinçli olarak taşınmayan standart belgeleri
@@ -111,7 +111,7 @@ Bu bölüm eski kaynak kaydını özetler; yeni depoda yeniden yapılmış AI pe
 3. [ ] Main dalı için PR zorunluluğu, zorunlu CI kontrolleri ve yeni commit'te eski onayları düşürme kuralı uygulanmalı. CODEOWNER zorunluluğu bağımsız reviewer belirlenene kadar kapalı tutulmalı.
 4. [ ] CODEOWNER incelemesini teknik olarak uygulanabilir kılacak, PR sahibinden farklı bağımsız GitHub reviewer hesabı/ekibi belirlenmeli.
 5. [x] PR #2 kapatıldı ve birleştirilmedi; `migration/bootstrap-lockfile` dalı tarihçe için korunuyor.
-6. [ ] Geçici `generate-lockfile.yml` workflow'unu kaldır: Issue #4 açıldı, Ürün Sahibinin ön onay yorumu kaydedildi; ayrı tek amaçlı PR hazırlanıyor.
+6. [ ] Geçici `generate-lockfile.yml` workflow'unu kaldır: Issue #4 ön onayı kaydedildi; tek amaçlı PR #5 açık ve CI bekliyor.
 7. [ ] AI genel güç sıralamasını daha geniş stratejik konumlar, açılış çeşitliliği ve daha fazla tamamlanmış oyunla yeniden değerlendir.
 8. [ ] Windows EXE ve Android paketleme çalışmasını ayrıca planla.
 
@@ -155,7 +155,7 @@ PR: https://github.com/beenmemed-design/all-queens-chess-v2/pull/2
 
 - Workflow dosyası korumalı kapsamda olduğundan doğrudan main'den silinmeyecektir.
 - Issue #4 açıldı ve yalnızca bu workflow dosyasının kaldırılması için Ürün Sahibinin ön onay yorumu kaydedildi: https://github.com/beenmemed-design/all-queens-chess-v2/issues/4
-- Kaldırma, yalnızca `.github/workflows/generate-lockfile.yml` dosyasını içeren ayrı ve tek amaçlı bir PR ile yapılacaktır.
+- Kaldırma PR'ı: https://github.com/beenmemed-design/all-queens-chess-v2/pull/5 — diff yalnızca `.github/workflows/generate-lockfile.yml` dosyasını siler; CI tamamlanmayı bekliyor.
 - `migration/bootstrap-lockfile` dalı silinmedi; tarihçe için korunmaktadır.
 - Kaldırma PR'ı birleştirildikten sonra DURUM.md ayrıca güncellenecektir.
 
