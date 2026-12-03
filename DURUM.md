@@ -70,7 +70,7 @@ Sonuç: **3/3 iş başarılı**
 
 Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47168322125
 
-Bu koşumda Playwright JSON raporu ve güvenlik tarama raporları artefakt olarak yüklendi. Bu raporlar CI'ın başarılı olduğunu destekler; bu durum PR #2'nin veya bu DURUM.md güncelleme dalının test edildiği anlamına gelmez.
+Bu koşumda Playwright JSON raporu ve güvenlik tarama raporları artefakt olarak yüklendi. Bu raporlar CI #18'in başarılı olduğunu destekler; bu koşum PR #2'yi veya daha sonra eklenen v034 commit'ini test etmemiştir. v034 commit'i için ayrı PR CI koşumu gereklidir.
 
 Önceki başarılı koşumlar:
 - CI #17 — commit `ab130c13e39d3d3a9874ac65eef66a0054f5c78f`: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47146719326
