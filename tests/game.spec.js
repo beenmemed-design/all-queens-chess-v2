@@ -176,12 +176,22 @@ test('marks starting squares with color-coded helipad symbols', async ({ page })
 
   await expect(page.locator('#board .placement-marker')).toHaveCount(12);
   await expect(page.locator('#board .cell:not([data-starting-side])')).toHaveCount(13);
+  await expect(cells.nth(20)).toHaveAttribute(
+    'aria-label',
+    'A1: Yakut Kırmızı veziri, Kırmızı başlangıç yuvası'
+  );
+  await expect(cells.nth(20).locator('.placement-marker')).toHaveCSS('opacity', '0.14');
 
   await cells.nth(20).click();
   await cells.nth(16).click();
   await expect(cells.nth(20)).toHaveAttribute('data-starting-side', 'A');
   await expect(cells.nth(20).locator('.placement-marker')).toHaveCount(1);
   await expect(cells.nth(20).locator('.piece')).toHaveCount(0);
+  await expect(cells.nth(20).locator('.placement-marker')).toHaveCSS('opacity', '0.42');
+  await expect(cells.nth(20)).toHaveAttribute(
+    'aria-label',
+    'A1: boş, Kırmızı başlangıç yuvası'
+  );
 });
 
 test('allows a legal queen move and blocks a destination occupied by another queen', async ({ page }) => {
@@ -196,6 +206,118 @@ test('allows a legal queen move and blocks a destination occupied by another que
   await expect(page.locator('#board .piece')).toHaveCount(12);
   await expect(page.locator('#statusMain')).toContainText('Oniks Siyah');
 });
+
+test('slides the moved piece with FLIP without creating an extra board piece', async ({ page }) => {
+  const cells = page.locator('#board .cell');
+  await cells.nth(10).click();
+  await cells.nth(11).click();
+
+  const movedPiece = cells.nth(11).locator('.piece');
+  await expect(movedPiece).toHaveAttribute('data-dx', '-1');
+  await expect(movedPiece).toHaveAttribute('data-dy', '0');
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+  await expect(cells.nth(11)).toHaveClass(/moving-piece/);
+
+  const animation = await movedPiece.evaluate((element) => ({
+    name: getComputedStyle(element).animationName,
+    duration: getComputedStyle(element).animationDuration,
+    pieceZIndex: getComputedStyle(element).zIndex,
+    cellZIndex: getComputedStyle(element.parentElement).zIndex
+  }));
+  expect(animation.name).toContain('pieceSlide');
+  expect(animation.duration).toContain('0.25s');
+  expect(animation.pieceZIndex).toBe('6');
+  expect(animation.cellZIndex).toBe('6');
+});
+
+test('does not animate restored moves when loading a saved game', async ({ page }) => {
+  const cells = page.locator('#board .cell');
+  await cells.nth(10).click();
+  await cells.nth(11).click();
+
+  await page.reload();
+
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+  await expect(page.locator('#board .piece.slide')).toHaveCount(0);
+});
+
+test('disables the FLIP slide when reduced motion is requested', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const cells = page.locator('#board .cell');
+  await cells.nth(10).click();
+  await cells.nth(11).click();
+
+  const movedPiece = cells.nth(11).locator('.piece');
+  await expect(movedPiece).toHaveAttribute('data-dx', '-1');
+  const animation = await movedPiece.evaluate((element) => getComputedStyle(element).animationName);
+  expect(animation).toBe('none');
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+});
+
+test('renders the Staunton bishop silhouette with the existing material gradients', async ({ page }) => {
+  const pieces = await page.locator('#board .piece svg').evaluateAll((svgs) => svgs.map((svg) => ({
+    viewBox: svg.getAttribute('viewBox'),
+    mitre: Boolean(svg.querySelector('[data-part="mitre"]')),
+    slit: Boolean(svg.querySelector('[data-part="mitre-slit"]')),
+    finialRadius: svg.querySelector('[data-part="finial"]')?.getAttribute('r') ?? null,
+    baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`))),
+    bodyFill: svg.querySelector('[data-part="body"]')?.getAttribute('fill') ?? null
+  })));
+
+  expect(pieces).toHaveLength(12);
+  expect(pieces.every((piece) => piece.viewBox === '0 0 100 100')).toBe(true);
+  expect(pieces.every((piece) => piece.mitre && piece.slit && piece.baseTiers)).toBe(true);
+  expect(pieces.every((piece) => piece.finialRadius === '4.1')).toBe(true);
+  expect(new Set(pieces.map((piece) => piece.bodyFill))).toEqual(new Set([
+    'url(#qf-marble-A)',
+    'url(#qf-marble-B)'
+  ]));
+});
+
+test('uses organic board gradients rather than repeated stripe textures', async ({ page }) => {
+  const textureStyles = await page.locator('head style').evaluate((style) => style.textContent);
+  expect(textureStyles).not.toContain('repeating-linear-gradient');
+  for (const selector of ['.cell.marble-light', '.cell.marble-dark', '.cell.wood-light', '.cell.wood-dark']) {
+    expect(textureStyles).toContain(selector);
+  }
+  expect(textureStyles).toContain('inset 0 1px 0');
+  expect(textureStyles).toContain('inset 0 -1px 0');
+});
+
+test('keeps the 390px mobile header and player cards free of collisions and overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const metrics = await page.evaluate(() => {
+    const brand = document.querySelector('.brand').getBoundingClientRect();
+    const actions = document.querySelector('.top-actions').getBoundingClientRect();
+    const avatar = document.querySelector('.player-avatar').getBoundingClientRect();
+    const playerSub = document.querySelector('.player-sub');
+    const playerSubStyle = getComputedStyle(playerSub);
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      brandBottom: brand.bottom,
+      actionsTop: actions.top,
+      avatarWidth: avatar.width,
+      avatarHeight: avatar.height,
+      playerSubFontSize: playerSubStyle.fontSize,
+      playerSubWhiteSpace: playerSubStyle.whiteSpace,
+      playerSubScrollWidth: playerSub.scrollWidth,
+      playerSubClientWidth: playerSub.clientWidth,
+      playerSubText: playerSub.innerText
+    };
+  });
+
+  expect(metrics.documentWidth).toBeLessThanOrEqual(metrics.viewportWidth);
+  expect(metrics.actionsTop).toBeGreaterThanOrEqual(metrics.brandBottom);
+  expect(metrics.avatarWidth).toBe(30);
+  expect(metrics.avatarHeight).toBe(30);
+  expect(metrics.playerSubFontSize).toBe('11px');
+  expect(metrics.playerSubWhiteSpace).toBe('nowrap');
+  expect(metrics.playerSubScrollWidth).toBeLessThanOrEqual(metrics.playerSubClientWidth);
+  expect(metrics.playerSubText.replace(/\s+/g, ' ').trim()).toBe('6 vezir · Sıra Sende');
+});
+
 
 test('undo restores the previous board and move count', async ({ page }) => {
   const cells = page.locator('#board .cell');
@@ -219,6 +341,7 @@ test('persists a move after a page reload', async ({ page }) => {
 
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   await expect(page.locator('#board .piece')).toHaveCount(12);
+  await expect(page.locator('#board .piece.slide')).toHaveCount(0);
   await expect(page.locator('#board .cell').nth(11).locator('.piece')).toHaveCount(1);
 });
 
