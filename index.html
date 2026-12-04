@@ -59,6 +59,7 @@
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
@@ -258,23 +259,31 @@
 
     .cell.marble-light {
       background:
-        radial-gradient(ellipse at 25% 20%, rgba(255,255,255,0.72) 0%, transparent 38%),
-        repeating-linear-gradient(125deg, #efe4d1 0px, #efe4d1 8px, #e5d5bc 9px, #f5ebd9 15px);
+        radial-gradient(ellipse at 17% 13%, rgba(255,255,255,0.82) 0%, transparent 42%),
+        radial-gradient(ellipse at 86% 82%, rgba(164,137,101,0.19) 0%, transparent 48%),
+        radial-gradient(ellipse at 48% 45%, #f2e9da 0%, #e5d7c0 68%, #d8c7ad 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.72), inset 0 -1px 0 rgba(104,79,52,0.18);
     }
     .cell.marble-dark {
       background:
-        radial-gradient(ellipse at 65% 70%, rgba(255,255,255,0.14) 0%, transparent 32%),
-        repeating-linear-gradient(35deg, #9f9f9c 0px, #9f9f9c 8px, #8a908d 9px, #b0b1aa 15px);
+        radial-gradient(ellipse at 18% 18%, rgba(255,255,255,0.28) 0%, transparent 38%),
+        radial-gradient(ellipse at 83% 82%, rgba(45,54,54,0.22) 0%, transparent 48%),
+        linear-gradient(138deg, #b5b5ad 0%, #9b9d95 48%, #858b85 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(31,40,39,0.24);
     }
     .cell.wood-light {
       background:
-        radial-gradient(ellipse at 30% 25%, rgba(255,248,232,0.45) 0%, transparent 45%),
-        repeating-linear-gradient(178deg, #f0d9b5 0px, #f0d9b5 12px, #ebd2aa 13px, #f2ddba 22px);
+        radial-gradient(ellipse at 15% 12%, rgba(255,250,235,0.76) 0%, transparent 43%),
+        radial-gradient(ellipse at 84% 88%, rgba(145,91,43,0.16) 0%, transparent 51%),
+        linear-gradient(132deg, #f5e3c6 0%, #ebd2ad 52%, #d9ba91 100%);
+      box-shadow: inset 0 1px 0 rgba(255,250,233,0.66), inset 0 -1px 0 rgba(113,72,37,0.2);
     }
     .cell.wood-dark {
       background:
-        radial-gradient(ellipse at 60% 70%, rgba(255,224,185,0.12) 0%, transparent 40%),
-        repeating-linear-gradient(178deg, #b58863 0px, #b58863 12px, #ad805b 13px, #bc906b 22px);
+        radial-gradient(ellipse at 18% 16%, rgba(255,223,185,0.25) 0%, transparent 42%),
+        radial-gradient(ellipse at 88% 82%, rgba(54,29,15,0.24) 0%, transparent 49%),
+        linear-gradient(136deg, #c0926a 0%, #ad8059 50%, #936743 100%);
+      box-shadow: inset 0 1px 0 rgba(255,229,197,0.32), inset 0 -1px 0 rgba(58,34,18,0.25);
     }
 
     .placement-marker {
@@ -297,6 +306,8 @@
       border-radius: 50%;
       opacity: 0.72;
     }
+    .cell:has(.piece) .placement-marker { opacity: 0.14; }
+
     .placement-marker-red {
       --placement-color: #b91c1c;
       --placement-tint: rgba(185,28,28,0.035);
@@ -315,7 +326,11 @@
       pointer-events: none;
     }
     .cell.selected {
-      box-shadow: inset 0 0 0 4px #f59e0b, inset 0 0 22px rgba(245, 158, 11, 0.45);
+      z-index: 3;
+      box-shadow:
+        inset 0 0 0 3px rgba(245,158,11,0.92),
+        inset 0 0 26px rgba(245,158,11,0.22),
+        0 0 0 1px rgba(255,248,232,0.36);
     }
     .cell.win {
       box-shadow: inset 0 0 0 4px #fbbf24;
@@ -339,16 +354,21 @@
     .cell.target::before {
       content: "";
       position: absolute;
-      width: 24%;
+      width: 20%;
       aspect-ratio: 1;
       border-radius: 50%;
-      background: rgba(4, 120, 87, 0.85);
-      border: 2px solid rgba(255, 255, 255, 0.55);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      background:
+        radial-gradient(circle at 35% 30%, rgba(255,255,255,0.76), transparent 42%),
+        radial-gradient(circle, rgba(5,110,82,0.82) 0%, rgba(16,160,120,0.76) 72%);
+      border: 1.5px solid rgba(255,255,255,0.68);
+      box-shadow: 0 2px 7px rgba(0,0,0,0.24), 0 0 0 3px rgba(5,110,82,0.11);
       z-index: 2;
-      transition: transform 0.15s;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-    .cell.target:hover::before { transform: scale(1.25); }
+    .cell.target:hover::before {
+      transform: scale(1.16);
+      box-shadow: 0 3px 9px rgba(0,0,0,0.28), 0 0 0 4px rgba(5,110,82,0.13);
+    }
 
     .piece {
       position: relative;
@@ -358,14 +378,31 @@
       display: grid;
       place-items: center;
       filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42));
-      transition: transform 0.15s;
+      transition: transform 0.15s ease-out;
     }
     .cell.clickable:hover .piece { transform: translateY(-2px); }
     .cell.selected .piece { transform: translateY(-2px) scale(1.06); }
+    .cell.moving-piece { z-index: 6; }
     .piece.pop { animation: pop 0.19s cubic-bezier(0.16, 1, 0.3, 1); }
+    .piece.slide {
+      z-index: 6;
+      animation: pieceSlide 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
     .cell.win .piece { animation: winPulse 1.15s ease-in-out 3; }
+    .cell.win .piece.slide {
+      animation: pieceSlide 250ms cubic-bezier(0.22, 1, 0.36, 1) both, winPulse 1.15s ease-in-out 3;
+    }
 
     @keyframes pop { from { transform: scale(0.75); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
+    @keyframes pieceSlide {
+      from {
+        transform: translate(
+          calc(var(--dx) * 121.951%),
+          calc(var(--dy) * 121.951%)
+        ) scale(1.06);
+      }
+      to { transform: translate(0, 0) scale(1); }
+    }
     @keyframes winPulse { 50% { transform: scale(1.09); } }
 
     .win-svg {
@@ -536,15 +573,31 @@
     }
     @media (max-width: 520px) {
       :root { --bezel-pad: 5px; }
+      .topbar-inner { row-gap: 8px; }
+      .brand { flex: 1 1 100%; }
+      .top-actions {
+        flex: 1 1 100%;
+        width: 100%;
+        justify-content: flex-start;
+      }
       .main { padding-left: 16px; padding-right: 16px; }
       .card { padding: 12px; }
       .players { gap: 8px; }
-      .player { padding: 8px 10px; }
+      .player { gap: 8px; padding: 8px; }
+      .player-avatar { width: 30px; height: 30px; padding: 3px; }
+      .player-name { font-size: 13px; }
+      .player-sub {
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        gap: 4px;
+      }
       .frame { grid-template-columns: 20px minmax(0, 1fr); gap: 4px; }
       .gridcell, .cell { min-width: 0; min-height: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .piece.pop, .cell.win .piece { animation: none !important; }
+      .piece.pop, .piece.slide, .cell.win .piece { animation: none !important; }
     }
   </style>
 </head>
@@ -753,6 +806,7 @@
       const $ = (id) => document.getElementById(id);
       let uiDark = true, boardMat = 'marble', layoutMode = 'classic', gameMode = 'pvp', difficulty = 'medium', humanSide = 'A', soundOn = true;
       let board = [], turn = 'A', selected = null, history = [], moves = [], lastMove = null, hintMove = null, popIdx = null;
+      let pendingSlide = null;
       let winner = null, winLines = [], isDraw = false, drawReason = null;
       let storageWarning = '';
       let confirmReset = false, confirmResetTimer = null, pendingConfig = null, pendingTimer = null, aiTimer = null, modalTimer = null;
@@ -783,16 +837,18 @@
           : (player === 'A' ? '#ffffff' : '#e2e8f0');
 
         return `<svg viewBox="0 0 100 100" aria-hidden="true" style="width:100%;height:100%;overflow:visible">
-          <path d="M22 78 Q50 70 78 78 L73 88 Q50 94 27 88 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M29 72 L34 43 Q50 50 66 43 L71 72 Q50 79 29 72 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M26 42 L15 21 L33 34 L38 15 L50 32 L62 15 L67 34 L85 21 L74 42 Q50 51 26 42 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
-          <circle cx="15" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="38" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="62" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="85" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <path d="M45 31 L50 15 L55 31" fill="url(#${gradId})" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="50" cy="10" r="5.8" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <ellipse cx="44" cy="40" rx="9" ry="2.4" fill="${hi}" opacity="0.34"/>
+          <path data-part="lower-base" d="M13 84 C13 80 28 77 50 77 C72 77 87 80 87 84 L82 92 C72 96 28 96 18 92 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path data-part="upper-base" d="M23 75 C26 72 37 70 50 70 C63 70 74 72 77 75 L73 82 C63 85 37 85 27 82 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.3" stroke-linejoin="round"/>
+          <path data-part="body" d="M36 71 C40 66 40 61 36 55 C31 48 30 43 33 38 C36 33 43 31 46 26 L54 26 C57 31 64 33 67 38 C70 43 69 48 64 55 C60 61 60 66 64 71 C56 75 44 75 36 71 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path data-part="neck-ring" d="M37 40 C43 43 57 43 63 40 L64 45 C56 48 44 48 36 45 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="1.9" stroke-linejoin="round"/>
+          <path data-part="mitre" d="M37 38 C38 29 43 21 50 17 C57 21 62 29 63 38 C59 42 41 42 37 38 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path data-part="mitre-slit" d="M44 23 C47 27 52 32 57 35" fill="none" stroke="${st}" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+          <path d="M45 22 C48 26 52 30 55 32" fill="none" stroke="${hi}" stroke-width="0.9" stroke-linecap="round" opacity="0.58"/>
+          <circle data-part="finial" cx="50" cy="12.2" r="4.1" fill="url(#${gradId})" stroke="${st}" stroke-width="1.8"/>
+          <path d="M19 84 C26 80 34 79.5 42 79.5" fill="none" stroke="${hi}" stroke-width="1.25" stroke-linecap="round" opacity="0.66"/>
+          <path d="M27 75 C33 72.6 39 72 44 72" fill="none" stroke="${hi}" stroke-width="1.05" stroke-linecap="round" opacity="0.62"/>
+          <path d="M35 54 C37 49 39 46 41 43" fill="none" stroke="${hi}" stroke-width="1.2" stroke-linecap="round" opacity="0.56"/>
+          <path d="M18 91 C32 94.5 68 94.5 82 91" fill="none" stroke="${st}" stroke-width="1" opacity="0.42"/>
         </svg>`;
       }
       function queenSvg(player) {
@@ -1353,7 +1409,7 @@
         board = [];
         for (const row of rows) for (const ch of row) board.push(ch === '.' ? null : ch);
         turn = 'A'; selected = null; history = []; moves = []; lastMove = null;
-        hintMove = null; popIdx = null; winner = null; winLines = []; isDraw = false; drawReason = null;
+        hintMove = null; popIdx = null; pendingSlide = null; winner = null; winLines = []; isDraw = false; drawReason = null;
         closeModals();
         saveState();
         render();
@@ -1364,6 +1420,7 @@
         const p = board[from];
         history.push({ board: board.slice(), turn, lastMove, moves: moves.slice() });
         board[to] = p; board[from] = null;
+        pendingSlide = { from, to };
         moves.push({ n: moves.length + 1, p, from, to });
         lastMove = { from, to, p }; popIdx = to; selected = null; hintMove = null;
         setConfirmReset(false); setPendingConfig(null);
@@ -1447,6 +1504,8 @@
       }
 
       function render() {
+        const moveToAnimate = pendingSlide;
+        pendingSlide = null;
         if (confirmReset && !moves.length) setConfirmReset(false);
         syncSettingsUi();
         $('bezel').className = `bezel ${boardMat}`;
@@ -1466,6 +1525,8 @@
           if (isTarget) btn.classList.add('target');
           if (lastMove && (lastMove.from === i || lastMove.to === i) && selected !== i && !isWin) btn.classList.add('last');
           if (isWin) btn.classList.add('win');
+          const isSliding = Boolean(p && moveToAnimate && moveToAnimate.to === i);
+          if (isSliding) btn.classList.add('moving-piece');
           if (!over && !aiBusy && (p === turn || isTarget)) btn.classList.add('clickable');
           if (startingSide) btn.setAttribute('data-starting-side', startingSide);
           else btn.removeAttribute('data-starting-side');
@@ -1481,9 +1542,32 @@
             html += '<span class="hint-ring" aria-hidden="true"></span>';
           }
           if (p) {
-            html += `<span class="piece${popIdx === i ? ' pop' : ''}">${queenSvg(p)}</span>`;
+            if (isSliding) {
+              const fromRow = Math.floor(moveToAnimate.from / N);
+              const fromCol = moveToAnimate.from % N;
+              const dx = fromCol - c;
+              const dy = fromRow - r;
+              html += `<span class="piece slide" data-dx="${dx}" data-dy="${dy}" style="--dx: ${dx}; --dy: ${dy};">${queenSvg(p)}</span>`;
+            } else {
+              html += `<span class="piece${popIdx === i ? ' pop' : ''}">${queenSvg(p)}</span>`;
+            }
           }
           btn.innerHTML = html;
+          if (isSliding) {
+            const movingPiece = btn.querySelector('.piece.slide');
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              movingPiece.classList.remove('slide');
+              btn.classList.remove('moving-piece');
+            } else {
+              const finishSlide = (event) => {
+                if (event.animationName !== 'pieceSlide') return;
+                movingPiece.classList.remove('slide');
+                btn.classList.remove('moving-piece');
+                movingPiece.removeEventListener('animationend', finishSlide);
+              };
+              movingPiece.addEventListener('animationend', finishSlide);
+            }
+          }
         }
 
         if (winLines.length) {
