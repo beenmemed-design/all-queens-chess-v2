@@ -208,26 +208,63 @@ test('allows a legal queen move and blocks a destination occupied by another que
 });
 
 test('slides the moved piece with FLIP without creating an extra board piece', async ({ page }) => {
+  await page.evaluate(() => {
+    const observations = {};
+
+    observations.started = new Promise((resolve) => {
+      document.addEventListener('animationstart', (event) => {
+        if (event.animationName !== 'pieceSlide') return;
+        const piece = event.target;
+        const cell = piece.parentElement;
+        resolve({
+          animationName: event.animationName,
+          duration: getComputedStyle(piece).animationDuration,
+          pieceZIndex: getComputedStyle(piece).zIndex,
+          cellZIndex: getComputedStyle(cell).zIndex,
+          dx: piece.dataset.dx,
+          dy: piece.dataset.dy,
+          hasSlideClass: piece.classList.contains('slide'),
+          hasMovingPieceClass: cell.classList.contains('moving-piece'),
+          pieceCount: document.querySelectorAll('#board .piece').length
+        });
+      }, { once: true });
+    });
+
+    observations.ended = new Promise((resolve) => {
+      document.addEventListener('animationend', (event) => {
+        if (event.animationName !== 'pieceSlide') return;
+        const piece = event.target;
+        const cell = piece.parentElement;
+        resolve({
+          hasSlideClass: piece.classList.contains('slide'),
+          hasMovingPieceClass: cell.classList.contains('moving-piece'),
+          pieceCount: document.querySelectorAll('#board .piece').length
+        });
+      }, { once: true });
+    });
+
+    window.__pieceSlideObservations = observations;
+  });
+
   const cells = page.locator('#board .cell');
   await cells.nth(10).click();
   await cells.nth(11).click();
 
-  const movedPiece = cells.nth(11).locator('.piece');
-  await expect(movedPiece).toHaveAttribute('data-dx', '-1');
-  await expect(movedPiece).toHaveAttribute('data-dy', '0');
-  await expect(page.locator('#board .piece')).toHaveCount(12);
-  await expect(cells.nth(11)).toHaveClass(/moving-piece/);
+  const started = await page.evaluate(() => window.__pieceSlideObservations.started);
+  expect(started.animationName).toBe('pieceSlide');
+  expect(started.duration).toBe('0.25s');
+  expect(started.pieceZIndex).toBe('6');
+  expect(started.cellZIndex).toBe('6');
+  expect(started.dx).toBe('-1');
+  expect(started.dy).toBe('0');
+  expect(started.hasSlideClass).toBe(true);
+  expect(started.hasMovingPieceClass).toBe(true);
+  expect(started.pieceCount).toBe(12);
 
-  const animation = await movedPiece.evaluate((element) => ({
-    name: getComputedStyle(element).animationName,
-    duration: getComputedStyle(element).animationDuration,
-    pieceZIndex: getComputedStyle(element).zIndex,
-    cellZIndex: getComputedStyle(element.parentElement).zIndex
-  }));
-  expect(animation.name).toContain('pieceSlide');
-  expect(animation.duration).toContain('0.25s');
-  expect(animation.pieceZIndex).toBe('6');
-  expect(animation.cellZIndex).toBe('6');
+  const ended = await page.evaluate(() => window.__pieceSlideObservations.ended);
+  expect(ended.hasSlideClass).toBe(false);
+  expect(ended.hasMovingPieceClass).toBe(false);
+  expect(ended.pieceCount).toBe(12);
 });
 
 test('does not animate restored moves when loading a saved game', async ({ page }) => {
