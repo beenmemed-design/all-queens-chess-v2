@@ -395,7 +395,12 @@
 
     @keyframes pop { from { transform: scale(0.75); opacity: 0.7; } to { transform: scale(1); opacity: 1; } }
     @keyframes pieceSlide {
-      from { transform: translate(var(--slide-x), var(--slide-y)) scale(1.06); }
+      from {
+        transform: translate(
+          calc(var(--dx) * 121.951%),
+          calc(var(--dy) * 121.951%)
+        ) scale(1.06);
+      }
       to { transform: translate(0, 0) scale(1); }
     }
     @keyframes winPulse { 50% { transform: scale(1.09); } }
@@ -832,16 +837,18 @@
           : (player === 'A' ? '#ffffff' : '#e2e8f0');
 
         return `<svg viewBox="0 0 100 100" aria-hidden="true" style="width:100%;height:100%;overflow:visible">
-          <path d="M22 78 Q50 70 78 78 L73 88 Q50 94 27 88 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M29 72 L34 43 Q50 50 66 43 L71 72 Q50 79 29 72 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M26 42 L15 21 L33 34 L38 15 L50 32 L62 15 L67 34 L85 21 L74 42 Q50 51 26 42 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
-          <circle cx="15" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="38" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="62" cy="13" r="5.4" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <circle cx="85" cy="19" r="5.2" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <path d="M45 31 L50 15 L55 31" fill="url(#${gradId})" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="50" cy="10" r="5.8" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1"/>
-          <ellipse cx="44" cy="40" rx="9" ry="2.4" fill="${hi}" opacity="0.34"/>
+          <path data-part="lower-base" d="M13 84 C13 80 28 77 50 77 C72 77 87 80 87 84 L82 92 C72 96 28 96 18 92 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path data-part="upper-base" d="M23 75 C26 72 37 70 50 70 C63 70 74 72 77 75 L73 82 C63 85 37 85 27 82 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.3" stroke-linejoin="round"/>
+          <path data-part="body" d="M36 71 C40 66 40 61 36 55 C31 48 30 43 33 38 C36 33 43 31 46 26 L54 26 C57 31 64 33 67 38 C70 43 69 48 64 55 C60 61 60 66 64 71 C56 75 44 75 36 71 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path data-part="neck-ring" d="M37 40 C43 43 57 43 63 40 L64 45 C56 48 44 48 36 45 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="1.9" stroke-linejoin="round"/>
+          <path data-part="mitre" d="M37 38 C38 29 43 21 50 17 C57 21 62 29 63 38 C59 42 41 42 37 38 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path data-part="mitre-slit" d="M44 23 C47 27 52 32 57 35" fill="none" stroke="${st}" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+          <path d="M45 22 C48 26 52 30 55 32" fill="none" stroke="${hi}" stroke-width="0.9" stroke-linecap="round" opacity="0.58"/>
+          <circle data-part="finial" cx="50" cy="12.2" r="4.1" fill="url(#${gradId})" stroke="${st}" stroke-width="1.8"/>
+          <path d="M19 84 C26 80 34 79.5 42 79.5" fill="none" stroke="${hi}" stroke-width="1.25" stroke-linecap="round" opacity="0.66"/>
+          <path d="M27 75 C33 72.6 39 72 44 72" fill="none" stroke="${hi}" stroke-width="1.05" stroke-linecap="round" opacity="0.62"/>
+          <path d="M35 54 C37 49 39 46 41 43" fill="none" stroke="${hi}" stroke-width="1.2" stroke-linecap="round" opacity="0.56"/>
+          <path d="M18 91 C32 94.5 68 94.5 82 91" fill="none" stroke="${st}" stroke-width="1" opacity="0.42"/>
         </svg>`;
       }
       function queenSvg(player) {
@@ -1540,9 +1547,7 @@
               const fromCol = moveToAnimate.from % N;
               const dx = fromCol - c;
               const dy = fromRow - r;
-              const slideX = dx * 121.951;
-              const slideY = dy * 121.951;
-              html += `<span class="piece slide" data-dx="${dx}" data-dy="${dy}" style="--slide-x: ${slideX}%; --slide-y: ${slideY}%;">${queenSvg(p)}</span>`;
+              html += `<span class="piece slide" data-dx="${dx}" data-dy="${dy}" style="--dx: ${dx}; --dy: ${dy};">${queenSvg(p)}</span>`;
             } else {
               html += `<span class="piece${popIdx === i ? ' pop' : ''}">${queenSvg(p)}</span>`;
             }
