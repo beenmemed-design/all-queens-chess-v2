@@ -1,6 +1,6 @@
 # ALL QUEENS CHESS — PROJE DURUMU
 
-**Durum kaydı:** v037  
+**Durum kaydı:** v038  
 **Güncelleme tarihi:** 2026-12-04  
 **Depo:** `beenmemed-design/all-queens-chess-v2`  
 **Ana dal:** `main`  
@@ -11,8 +11,12 @@
 - Yeni depo, eski depodaki All Queens Chess uygulaması ve Playwright test altyapısıyla oluşturuldu.
 - Uygulama tek HTML dosyasıdır: `index.html` (gömülü CSS ve JavaScript).
 - Ana CI; Playwright testleri, bağımlılık/gizli bilgi güvenlik taraması ve `ci-gate` işlerinden oluşur.
-- **Main üzerindeki en son doğrulanmış başarılı CI:** #29; commit `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f` için `Playwright Tests`, `security-scan` ve `ci-gate` işlerinin tamamı başarılıdır.
-- **Mimari belge temizliği:** GitHub dosya eki bağlantısı main üzerindeki commit `6c768c3606b118ea90c784c9200544d0173ae4c1` ile zaten kaldırıldı.
+- **Main üzerindeki en son doğrulanmış başarılı CI:** #36 — commit `a17854ec7ee1ae91cfccbff754c84593fe66707f`; `Playwright Tests`, `security-scan` ve `ci-gate` 3/3 başarılıdır. Benzersiz test özeti: 120 toplandı, 112 passed, 8 skipped; failed/flaky/interrupted/retry=0. [CI #36](https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47404169293).
+- **Mimari belge temizliği:** GitHub dosya eki bağlantısı main üzerindeki commit `6c768c3606b118ea90c784c9200544d0173ae4c1` ile kaldırıldı.
+- **PR #7 birleştirme kaydı:** PR #7, `2026-12-04T15:13:47Z` tarihinde `cdbcf96defaf8fe7b396dfac095abcf5ad23accb` merge commit'iyle `main` dalına alındı (Base `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f`; PR HEAD `4fbb77c1ab210d282b39641ddad78c13a29ab5fb`). Merge sonrası CI #32 bu commit'te 3/3 başarılıdır; 102 toplandı, 94 passed, 8 skipped; failed/flaky/interrupted/retry=0. [PR #7](https://github.com/beenmemed-design/all-queens-chess-v2/pull/7) · [CI #32](https://github.com/github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47362490551).
+- **PR #8 birleştirme kaydı:** PR #8, Depo Sahibi hesabı `beenmemed-design` tarafından `2026-12-04T19:02:57Z` tarihinde `a17854ec7ee1ae91cfccbff754c84593fe66707f` merge commit'iyle `main` dalına alındı (Base `cdbcf96defaf8fe7b396dfac095abcf5ad23accb`; PR HEAD `36ea3024bef88c54026b5d6526277c58013f08fe`). Merge sonrası CI #36 bu commit'te 3/3 başarılıdır. [PR #8](https://github.com/beenmemed-design/all-queens-chess-v2/pull/8) · [CI #36](https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47404169293).
+- **Güncel test tabanı:** `tests/game.spec.js` içinde 40 test tanımı vardır; Chromium, Firefox ve WebKit projeleriyle 120 benzersiz test çalıştırması oluşur. CI #36: 112 passed, 8 mevcut koşullu skipped, failed=0, flaky=0, interrupted=0, retry=0. Dört Chromium-only koşullu test korunmuştur; 8 skip bu tarayıcı koşullarından kaynaklanır.
+- **Aşama 1 kapanışı:** PR #8'in Depo Sahibi tarafından birleştirilmesi ve merge sonrası CI #36'nın 3/3 başarılı olmasıyla mevcut sürümün teknik entegrasyon/kapanış adımları tamamlandı. Ayrı bir ekran görüntüsü veya görsel kabul yorumu GitHub PR yorumlarında kayıtlı değildir; merge yapan hesabın Depo Sahibi olduğu API ile doğrulanmıştır. Bu kayıt, ayrıca yapılmış bir görsel incelemenin ayrıntılarını varsaymaz.
 - **Dokümantasyon düzenlemesi:** README giriş/depo yapısı PR #6 ile güncellendi; PR #6, 2026-12-03 18:54:29'da `2a46caef8f775ada0023102d82fb9e73af24aa97` merge commit'iyle birleştirildi. ARCHITECTURE.md ilk satırındaki ek bağlantı daha önce `6c768c3` commit'inde temizlenmişti.
 - **PR #6 CI doğrulaması:** CI #27, PR HEAD `c7ecdeaa53e4bdee1465aea3a795fca4a2e03196` için başarılıdır; merge sonrasında main CI #28 de `2a46caef8f775ada0023102d82fb9e73af24aa97` commit'inde 3/3 iş başarıyla tamamlamıştır.
 - **Depo koruması:** `main` (deponun varsayılan dalı) için etkin `protect-main` Ruleset'i ID `28685969`; `deletion`, `non_fast_forward`, PR zorunluluğu ve `Playwright Tests`, `security-scan`, `ci-gate` gerekli kontrollerini içeriyor. `required_approving_review_count=0`, `dismiss_stale_reviews_on_push=true` ve `require_code_owner_review=false`. Eski `main-protection` Ruleset'i ID `28666207` de hâlâ `active`; yalnızca `deletion` ve `non_fast_forward` kuralları içeriyor.
@@ -22,7 +26,7 @@
 
 ## 1. Main dalındaki doğrulanmış dosya envanteri
 
-Aşağıdaki envanter 2026-12-03 tarihinde GitHub API üzerinden `main` dalında doğrulanmıştır.
+Aşağıdaki envanter 2026-12-04 tarihinde GitHub API üzerinden PR #8 merge commit'i `a17854ec7ee1ae91cfccbff754c84593fe66707f` üzerindeki `main` dalında doğrulanmıştır.
 
 ### Uygulama ve test
 - [x] `index.html`
@@ -63,16 +67,22 @@ Depo sahibi, yeni düzende yalnızca iki ajan (CODEX-DEV ve CODEX-AUDITOR) kulla
 
 ### Main üzerindeki son başarılı CI
 
-**CI #29 — 2026-12-03 (push / main)**  
-Commit: `c4b8408b2ef01d6f7c75f05c5e644bd491c9003f`  
+**CI #36 — 2026-12-04 (push / main)**  
+Commit / CI Tested SHA: `a17854ec7ee1ae91cfccbff754c84593fe66707f`  
 Sonuç: **3/3 iş başarılı**
 - Playwright Tests: success
 - security-scan: success
 - ci-gate: success
 
-Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47179165053
+Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47404169293
 
-Bu koşum, PR #6 ve PR #5 birleştirildikten sonraki güncel main commit'ini doğrular.
+**Makine raporu — benzersiz testler:** 40 test tanımı × 3 tarayıcı = 120 toplandı; 112 passed, 8 skipped, failed=0, flaky=0, interrupted=0 (`DidNotRun=0`), retry=0. `ci-gate` logu: `Toplanan=120, Çalışan=112, Passed=112, Failed=0, Flaky=0, Skipped=8, Interrupted=0`; `ci-gate: GEÇTİ`.
+
+**CI #32 — 2026-12-04 (push / main)**  
+PR #7 merge commit'i: `cdbcf96defaf8fe7b396dfac095abcf5ad23accb`  
+Sonuç: **3/3 iş başarılı**; 102 toplandı, 94 passed, 8 skipped; failed/flaky/interrupted/retry=0.
+
+Çalışma: https://github.com/beenmemed-design/all-queens-chess-v2/actions/runs/47362490551
 
 ### Merge sonrası ve PR bazlı ek kanıtlar
 
@@ -115,6 +125,8 @@ Eski kaynak dalının 2026-11-22 tarihli v031 kaydına göre:
 Bu bölüm eski kaynak kaydını özetler; yeni depoda yeniden yapılmış AI performans ölçümü değildir.
 
 ## 5. Açık işler ve karar bekleyen konular
+
+**Aşama 1 — Mevcut sürümü tamamlamak: TAMAMLANDI (teknik entegrasyon ve ana dal doğrulaması).** PR #8 Depo Sahibi `beenmemed-design` tarafından merge edildi; merge commit'i `a17854ec7ee1ae91cfccbff754c84593fe66707f` üzerinde CI #36 3/3 başarılı tamamlandı. İnsan görsel kabulüne ilişkin ayrı ekran görüntüsü/yorum bağlantısı API'de bulunmadığından, bu belge yalnızca merge kararını ve teknik CI kapanışını doğrular.
 
 1. [x] README.md oyun tanımı ve Depo Yapısı bölümü PR #6 ile güncellendi ve birleştirildi.
 2. [x] ARCHITECTURE.md ilk satırındaki GitHub user-attachment bağlantı kalıntısı main üzerindeki `6c768c3` commit'iyle kaldırıldı.
@@ -196,4 +208,4 @@ PR: https://github.com/beenmemed-design/all-queens-chess-v2/pull/2
 
 ---
 
-**DURUM SONU v037**
+**DURUM SONU v038**
