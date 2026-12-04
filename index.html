@@ -1553,6 +1553,21 @@
             }
           }
           btn.innerHTML = html;
+          if (isSliding) {
+            const movingPiece = btn.querySelector('.piece.slide');
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              movingPiece.classList.remove('slide');
+              btn.classList.remove('moving-piece');
+            } else {
+              const finishSlide = (event) => {
+                if (event.animationName !== 'pieceSlide') return;
+                movingPiece.classList.remove('slide');
+                btn.classList.remove('moving-piece');
+                movingPiece.removeEventListener('animationend', finishSlide);
+              };
+              movingPiece.addEventListener('animationend', finishSlide);
+            }
+          }
         }
 
         if (winLines.length) {
