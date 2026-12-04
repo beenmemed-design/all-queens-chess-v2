@@ -212,8 +212,9 @@ test('slides the moved piece with FLIP without creating an extra board piece', a
     const observations = {};
 
     observations.started = new Promise((resolve) => {
-      document.addEventListener('animationstart', (event) => {
+      const observeStart = (event) => {
         if (event.animationName !== 'pieceSlide') return;
+        document.removeEventListener('animationstart', observeStart);
         const piece = event.target;
         const cell = piece.parentElement;
         resolve({
@@ -227,12 +228,14 @@ test('slides the moved piece with FLIP without creating an extra board piece', a
           hasMovingPieceClass: cell.classList.contains('moving-piece'),
           pieceCount: document.querySelectorAll('#board .piece').length
         });
-      }, { once: true });
+      };
+      document.addEventListener('animationstart', observeStart);
     });
 
     observations.ended = new Promise((resolve) => {
-      document.addEventListener('animationend', (event) => {
+      const observeEnd = (event) => {
         if (event.animationName !== 'pieceSlide') return;
+        document.removeEventListener('animationend', observeEnd);
         const piece = event.target;
         const cell = piece.parentElement;
         resolve({
@@ -240,7 +243,8 @@ test('slides the moved piece with FLIP without creating an extra board piece', a
           hasMovingPieceClass: cell.classList.contains('moving-piece'),
           pieceCount: document.querySelectorAll('#board .piece').length
         });
-      }, { once: true });
+      };
+      document.addEventListener('animationend', observeEnd);
     });
 
     window.__pieceSlideObservations = observations;
