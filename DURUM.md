@@ -1,7 +1,7 @@
 # ALL QUEENS CHESS — PROJE DURUMU
 
-**Durum kaydı:** v036  
-**Güncelleme tarihi:** 2026-12-03  
+**Durum kaydı:** v037  
+**Güncelleme tarihi:** 2026-12-04  
 **Depo:** `beenmemed-design/all-queens-chess-v2`  
 **Ana dal:** `main`  
 **Kaynak kodun taşındığı eski dal:** `codex/ac026-ai-calibration-fix`
@@ -15,7 +15,7 @@
 - **Mimari belge temizliği:** GitHub dosya eki bağlantısı main üzerindeki commit `6c768c3606b118ea90c784c9200544d0173ae4c1` ile zaten kaldırıldı.
 - **Dokümantasyon düzenlemesi:** README giriş/depo yapısı PR #6 ile güncellendi; PR #6, 2026-12-03 18:54:29'da `2a46caef8f775ada0023102d82fb9e73af24aa97` merge commit'iyle birleştirildi. ARCHITECTURE.md ilk satırındaki ek bağlantı daha önce `6c768c3` commit'inde temizlenmişti.
 - **PR #6 CI doğrulaması:** CI #27, PR HEAD `c7ecdeaa53e4bdee1465aea3a795fca4a2e03196` için başarılıdır; merge sonrasında main CI #28 de `2a46caef8f775ada0023102d82fb9e73af24aa97` commit'inde 3/3 iş başarıyla tamamlamıştır.
-- **Depo koruması:** Etkin `main-protection` ruleset'i yalnızca dal silme ve force-push işlemlerini kapsıyor. API'de `main.protected=true` dönse de klasik branch protection `enabled=false`; zorunlu PR ve zorunlu CI kontrolleri yapılandırılmamış. Ruleset hedef kapsamı da ayrıca teyit edilmeli.
+- **Depo koruması:** `main` (deponun varsayılan dalı) için etkin `protect-main` Ruleset'i ID `28685969`; `deletion`, `non_fast_forward`, PR zorunluluğu ve `Playwright Tests`, `security-scan`, `ci-gate` gerekli kontrollerini içeriyor. `required_approving_review_count=0`, `dismiss_stale_reviews_on_push=true` ve `require_code_owner_review=false`. Eski `main-protection` Ruleset'i ID `28666207` de hâlâ `active`; yalnızca `deletion` ve `non_fast_forward` kuralları içeriyor.
 - **PR #2:** Güncel `main` ile ayrıştığı ve açıklaması eskidiği için kapatıldı; birleştirilmedi. Kaynak dalı `migration/bootstrap-lockfile` silinmedi, tarihçe korunuyor.
 - **Windows EXE / Android:** Bu depoda henüz paket oluşturulmamıştır.
 - **AI genel güç sıralaması:** Yeterli çeşitlilikte oyun ve başlangıç konumuyla kanıtlanmış değildir.
@@ -48,7 +48,7 @@ Aşağıdaki envanter 2026-12-03 tarihinde GitHub API üzerinden `main` dalında
 
 ### GitHub Actions
 - [x] `.github/workflows/ci.yml` — ana CI iş akışı.
-- [x] `.github/workflows/generate-lockfile.yml` — [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) ile main'den kaldırıldı; `package-lock.json` korunuyor.
+- `.github/workflows/generate-lockfile.yml` — [PR #5](https://github.com/beenmemed-design/all-queens-chess-v2/pull/5) ile main'den kaldırıldı; `package-lock.json` korunuyor.
 - `tests.yml` eski iş akışı yeni depoya taşınmadı; test işlevleri yeni `ci.yml` tarafından karşılanıyor.
 
 ### Bilinçli olarak taşınmayan standart belgeleri
@@ -118,7 +118,7 @@ Bu bölüm eski kaynak kaydını özetler; yeni depoda yeniden yapılmış AI pe
 
 1. [x] README.md oyun tanımı ve Depo Yapısı bölümü PR #6 ile güncellendi ve birleştirildi.
 2. [x] ARCHITECTURE.md ilk satırındaki GitHub user-attachment bağlantı kalıntısı main üzerindeki `6c768c3` commit'iyle kaldırıldı.
-3. [ ] `main-protection` Ruleset'ine yalnızca `main` hedefi, PR zorunluluğu ve gerekli CI kontrolleri eklenmeli; force-push ve dal silme engelleri korunmalı.
+3. [x] `protect-main` Ruleset'i ID `28685969` etkin ve varsayılan dalı (`main`) hedefli; `pull_request` kuralı, `required_approving_review_count=0`, `dismiss_stale_reviews_on_push=true`, `require_code_owner_review=false`, üç zorunlu status check ve `deletion` / `non_fast_forward` kuralları API'de doğrulandı. Bağımsız CODEOWNER incelemesi kararı ayrı madde 4'te bekliyor.
 4. [ ] CODEOWNER incelemesini teknik olarak uygulanabilir kılacak, PR sahibinden farklı bağımsız GitHub reviewer hesabı/ekibi belirlenmeli.
 5. [x] PR #2 kapatıldı ve birleştirilmedi; `migration/bootstrap-lockfile` dalı tarihçe için korunuyor.
 6. [x] Geçici `generate-lockfile.yml` workflow'u PR #5 ile kaldırıldı; `package-lock.json` korundu.
@@ -127,23 +127,22 @@ Bu bölüm eski kaynak kaydını özetler; yeni depoda yeniden yapılmış AI pe
 
 ## 6. Depo koruması — doğrulanmış mevcut durum
 
-GitHub API'den 2026-12-03 tarihinde alınan güncel sonuç:
-- Ruleset: `main-protection`, ID `28666207`, enforcement `active`.
-- Ruleset kuralları yalnızca `deletion` ve `non_fast_forward`; bunlar dal silmeyi ve force-push'ı engeller.
-- Ruleset içinde `pull_request`, `required_status_checks` veya zorunlu code-owner review kuralı bulunmuyor.
-- Ruleset yanıtındaki `conditions.ref_name.include` ve `exclude` dizileri boş; kapsamın yalnızca `main` olduğu doğrulanmış değil.
-- Branch API yanıtında `main.protected=true`; aynı yanıtta klasik branch protection `protection.enabled=false` ve gerekli status check ayarı `enforcement_level=off`, `contexts=[]` olarak dönüyor.
-- Sonuç: Dal silme ve force-push koruması mevcut; PR zorunluluğu ve CI check zorunluluğu henüz etkin değil. Bu nedenle Ruleset'in PR/CI kapısı olarak ilk gerçek testi henüz yapılmış sayılmaz.
-- `CODEOWNERS` dosyasının varlığı tek başına zorunlu CODEOWNER incelemesi oluşturmaz.
+GitHub API'den 2026-12-04 tarihinde alınan Ruleset listesi ve ayrıntılarından doğrulanan sonuç:
 
-### Tamamlanması gereken koruma tasarımı
+**API erişim notu:** İstenen `GET /repos/beenmemed-design/all-queens-chess-v2/rules/branches/main` uç noktası bu oturumdaki GitHub bağlantısının URL izin filtresi tarafından reddedildi. Bunun yerine `GET /repos/beenmemed-design/all-queens-chess-v2/rulesets` ve iki Ruleset'in ID ayrıntıları okundu. Aşağıdaki ayarlar bu API yanıtlarından doğrudan doğrulandı.
 
-1. Ruleset'i açıkça yalnızca `refs/heads/main` hedefleyecek şekilde ayarla.
-2. PR olmadan `main` üzerine güncelleme yapılmasını engelle.
-3. Aşağıdaki CI kontrollerinin başarılı olmasını zorunlu kıl: `Playwright Tests`, `security-scan`, `ci-gate`.
-4. Force-push ve dal silme yasaklarını koru.
-5. CODEOWNER review zorunluluğunu, depo sahibinden farklı ve PR'ı açan kişi olmayan bir reviewer/ekip belirlendikten sonra etkinleştir. Tek CODEOWNER olarak yalnızca PR sahibi hesabını kullanmak bağımsız onay sağlamaz.
-6. Yeni commit geldiğinde eski onayların düşürülmesi ve gerekli onay sayısı, bağımsız reviewer düzeni netleşince kararlaştırılsın.
+- **Etkin Ruleset:** `protect-main`, ID `28685969`, enforcement `active`. `conditions.ref_name.include=["~DEFAULT_BRANCH"]` ve `exclude=[]`; depodaki varsayılan dal `main` olduğundan bu Ruleset `main` dalını hedefliyor.
+- **Dal kuralları:** `deletion` ve `non_fast_forward`; dal silme ve force-push korumaları etkin.
+- **PR kuralı (`pull_request`):** `required_approving_review_count=0`; `dismiss_stale_reviews_on_push=true`; `require_code_owner_review=false`. Dolayısıyla PR zorunlu, ancak zorunlu onay sayısı sıfır ve CODEOWNER onayı zorunlu değil.
+- **Zorunlu kontroller (`required_status_checks`):** `Playwright Tests`, `security-scan` ve `ci-gate`.
+- **Eski Ruleset:** `main-protection`, ID `28666207`, enforcement `active` olarak hâlâ mevcut. `conditions.ref_name.include` ve `exclude` dizileri boş; kural listesi yalnızca `deletion` ve `non_fast_forward` içeriyor. Bu Ruleset üzerinde değişiklik yapılmadı.
+- `CODEOWNERS` dosyasının varlığı tek başına zorunlu CODEOWNER incelemesi oluşturmaz; etkin `protect-main` kuralında `require_code_owner_review=false` olarak dönüyor.
+
+### Kalan yönetişim kararı
+
+- `require_code_owner_review=false` ve `required_approving_review_count=0`; bu nedenle bağımsız CODEOWNER/reviewer düzeni netleştirilene kadar PR'larda zorunlu insan onayı uygulanmıyor.
+- Bağımsız reviewer hesabı veya ekibi belirleme işi Bölüm 5, madde 4'te bekliyor.
+- `dismiss_stale_reviews_on_push=true` ayarı etkin; yeni commit gönderildiğinde mevcut onaylar düşürülüyor.
 
 **Not:** Bu kayıt güncellenirken GitHub Ruleset veya branch protection ayarlarında değişiklik yapılmadı; yalnızca mevcut ayarlar okundu.
 
@@ -197,4 +196,4 @@ PR: https://github.com/beenmemed-design/all-queens-chess-v2/pull/2
 
 ---
 
-**DURUM SONU v036**
+**DURUM SONU v037**
