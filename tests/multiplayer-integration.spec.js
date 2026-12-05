@@ -468,6 +468,25 @@ test('Edge Function rejects unknown time controls and declares timeout using ser
   expect(fetched.room.clock_state.remainingMs.A).toBe(0);
 });
 
+test('Edge Function refuses a move submitted after the active player clock expires', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: '1+2' })).json();
+  await edgeRequest(handler, { action: 'join', name: 'Konuk', code: created.room.room_code });
+  now += 60001;
+  const lateMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  });
+  expect(lateMove.status).toBe(200);
+  const result = await lateMove.json();
+  expect(result.room.game_state.winner).toBe('B');
+  expect(result.room.game_state.winReason).toBe('timeout');
+  expect(result.room.game_state.moves).toHaveLength(0);
+  expect(result.room.clock_state.status).toBe('finished');
+});
+
 test('Edge Function validates turn ownership and rejects optimistic version conflicts', async () => {
   const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
   const db = new FakeSupabase(), handler = createMultiplayerHandler({ db });
