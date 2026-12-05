@@ -46,7 +46,7 @@ const db = createClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false }
 });
 
-async function publishRoomUpdate(roomId: string, version: number) {
+async function publishRoomUpdate(roomId: string, version: number): Promise<boolean> {
   const channel = db.channel(`room:${roomId}`);
   try {
     await new Promise<void>((resolve, reject) => {
@@ -56,6 +56,10 @@ async function publishRoomUpdate(roomId: string, version: number) {
       });
     });
     await channel.send({ type: 'broadcast', event: 'room-updated', payload: { version } });
+    return true;
+  } catch (error) {
+    console.error('room broadcast failed:', error instanceof Error ? error.message : 'unknown');
+    return false;
   } finally {
     await db.removeChannel(channel);
   }
