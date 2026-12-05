@@ -9,6 +9,10 @@ test('shows online room controls while preserving the local starting game', asyn
   await expect(page.locator('#onlineUrl')).toHaveAttribute('type', 'url');
   await expect(page.locator('#onlineAnonKey')).toHaveAttribute('type', 'password');
   await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
+  await expect(page.locator('#timeControlSelect option')).toHaveCount(4);
+  await expect(page.locator('#clockA')).toHaveText('03:00');
+  await expect(page.locator('#clockB')).toHaveText('03:00');
 });
 
 test('validates online setup fields before making a network request', async ({ page }) => {

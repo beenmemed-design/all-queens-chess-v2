@@ -332,6 +332,8 @@ test('keeps the 390px mobile header and player cards free of collisions and over
     const brand = document.querySelector('.brand').getBoundingClientRect();
     const actions = document.querySelector('.top-actions').getBoundingClientRect();
     const avatar = document.querySelector('.player-avatar').getBoundingClientRect();
+    const playerCardA = document.querySelector('#cardA').getBoundingClientRect();
+    const playerCardB = document.querySelector('#cardB').getBoundingClientRect();
     const playerSub = document.querySelector('.player-sub');
     const playerSubStyle = getComputedStyle(playerSub);
     return {
@@ -341,6 +343,7 @@ test('keeps the 390px mobile header and player cards free of collisions and over
       actionsTop: actions.top,
       avatarWidth: avatar.width,
       avatarHeight: avatar.height,
+      playerCardsStacked: playerCardB.top >= playerCardA.bottom,
       playerSubFontSize: playerSubStyle.fontSize,
       playerSubWhiteSpace: playerSubStyle.whiteSpace,
       playerSubScrollWidth: playerSub.scrollWidth,
@@ -353,6 +356,7 @@ test('keeps the 390px mobile header and player cards free of collisions and over
   expect(metrics.actionsTop).toBeGreaterThanOrEqual(metrics.brandBottom);
   expect(metrics.avatarWidth).toBe(30);
   expect(metrics.avatarHeight).toBe(30);
+  expect(metrics.playerCardsStacked).toBe(true);
   expect(metrics.playerSubFontSize).toBe('11px');
   expect(metrics.playerSubWhiteSpace).toBe('nowrap');
   expect(metrics.playerSubScrollWidth).toBeLessThanOrEqual(metrics.playerSubClientWidth);
@@ -453,6 +457,14 @@ test('recognizes a four-queen diagonal win', async ({ page }) => {
 
   await expect(page.locator('#statusMain')).toHaveText('Yakut Kırmızı kazandı');
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+
+  await page.reload();
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+  await page.locator('#playAgainBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
 });
 
 test('declares a draw after the same board and side-to-move occur three times', async ({ page }) => {
@@ -510,7 +522,37 @@ test('declares a draw after the same board and side-to-move occur three times', 
   await expect(page.locator('#statusMain')).toHaveText('Oyun berabere');
   await expect(page.locator('#statusNote')).toContainText('3 kez tekrarlandı');
   await expect(page.locator('#moveCount')).toHaveText('8 hamle');
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
 });
+test('local series scores require confirmation before reset and remain reset after reload', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('all_queens_chess_scores_v1', JSON.stringify({
+      version: 1,
+      wins: { A: 4, B: 2 },
+      activeGameId: 'active-score-reset-test',
+      lastCreditedGameId: 'previous-game'
+    }));
+  });
+  await page.reload();
+
+  await expect(page.locator('#scoreCountA')).toHaveText('4');
+  await expect(page.locator('#scoreCountB')).toHaveText('2');
+  await page.locator('#scoreResetBtn').click();
+  await expect(page.locator('#scoreResetModal')).toHaveClass(/show/);
+  await page.locator('#cancelScoreResetBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('4');
+  await expect(page.locator('#scoreCountB')).toHaveText('2');
+
+  await page.locator('#scoreResetBtn').click();
+  await page.locator('#confirmScoreResetBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+  await page.reload();
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+});
+
 test('valid six-versus-six positions cannot stalemate before a four-in-line win', () => {
   const wins = [];
   for (let r = 0; r < 5; r++) {
@@ -704,7 +746,7 @@ test('migrates a legacy save without a schema version', async ({ page }) => {
   const migratedVersion = await page.evaluate(() => {
     return JSON.parse(localStorage.getItem('all_queens_chess_v1')).schemaVersion;
   });
-  expect(migratedVersion).toBe(1);
+  expect(migratedVersion).toBe(2);
   await expect(page.locator('#board .piece')).toHaveCount(12);
 });
 
@@ -720,7 +762,7 @@ test('rejects a save from an unsupported future schema version', async ({ page }
   const currentVersion = await page.evaluate(() => {
     return JSON.parse(localStorage.getItem('all_queens_chess_v1')).schemaVersion;
   });
-  expect(currentVersion).toBe(1);
+  expect(currentVersion).toBe(2);
 });
 
 test('shows a warning when browser storage rejects a save', async ({ page }) => {
@@ -1194,7 +1236,7 @@ test('migrates a legacy saved move from the official corner layout', async ({ pa
   await page.evaluate((saved) => localStorage.setItem('all_queens_chess_v1', JSON.stringify(saved)), legacy);
   await page.reload();
   const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
-  expect(migrated.schemaVersion).toBe(1);
+  expect(migrated.schemaVersion).toBe(2);
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
 });
 
@@ -1628,4 +1670,211 @@ test('AI difficulty round robin completes seeded games with seat swaps', async (
   console.log('AI_ROUND_ROBIN ' + JSON.stringify({ scores, games: summary }));
 });
 
+test('upgrades an existing version-one local save and its undo history to the default 3+5 clock', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+  const legacy = await page.evaluate(() => {
+    const value = JSON.parse(localStorage.getItem('all_queens_chess_v1'));
+    value.schemaVersion = 1;
+    delete value.timeControlId;
+    delete value.clockState;
+    delete value.winReason;
+    for (const snapshot of value.history) delete snapshot.clockState;
+    localStorage.setItem('all_queens_chess_v1', JSON.stringify(value));
+    return true;
+  });
+  expect(legacy).toBe(true);
+  await page.reload();
+  await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+  const upgraded = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(upgraded.schemaVersion).toBe(2);
+  expect(upgraded.clockState.timeControlId).toBe('3+5');
+  expect(upgraded.clockState.runningSide).toBe('B');
+  expect(upgraded.history[0].clockState.timeControlId).toBe('3+5');
+  expect(upgraded.history[0].clockState.runningSide).toBe('A');
 
+  await page.locator('#undoBtn').click();
+  await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  const undone = await page.evaluate(() => window.__AQC_TEST_CLOCK__?.getState());
+  expect(undone.runningSide).toBe('A');
+});
+
+test('shows both player clocks and offers the four chess time controls with 3+5 as default', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+
+  const readClockSeconds = async (selector) => {
+    const text = await page.locator(selector).textContent();
+    const match = /^([0-9]{2}):([0-9]{2})$/.exec((text || '').trim());
+    expect(match, `Expected a formatted clock in ${selector}, received "${text}"`).not.toBeNull();
+    return Number(match[1]) * 60 + Number(match[2]);
+  };
+
+  await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
+  await expect(page.locator('#timeControlSelect option')).toHaveCount(4);
+  const defaultClock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(defaultClock).toMatchObject({
+    timeControlId: '3+5',
+    initialMs: 180000,
+    incrementMs: 5000,
+    remainingMs: { A: 180000, B: 180000 },
+    status: 'running',
+    runningSide: 'A'
+  });
+  expect(await readClockSeconds('#clockA')).toBeGreaterThan(0);
+  expect(await readClockSeconds('#clockA')).toBeLessThanOrEqual(180);
+  await expect(page.locator('#clockB')).toHaveText('03:00');
+
+  await page.locator('#timeControlSelect').selectOption('1+2');
+  const selectedClock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(selectedClock).toMatchObject({
+    timeControlId: '1+2',
+    initialMs: 60000,
+    incrementMs: 2000,
+    remainingMs: { A: 60000, B: 60000 },
+    status: 'running',
+    runningSide: 'A'
+  });
+  expect(await readClockSeconds('#clockA')).toBeGreaterThan(0);
+  expect(await readClockSeconds('#clockA')).toBeLessThanOrEqual(60);
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(saved.timeControlId).toBe('1+2');
+});
+
+test('deducts the active player time, adds increment and starts the opponent clock after a legal move', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => {
+    window.__AQC_TEST_CLOCK__.setState({
+      timeControlId: '1+2',
+      initialMs: 60000,
+      incrementMs: 2000,
+      remainingMs: { A: 60000, B: 60000 },
+      status: 'running',
+      runningSide: 'A',
+      turnStartedAt: now
+    });
+    window.__AQC_FAKE_TIME__.advance(10000);
+  }, startedAt);
+
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+
+  const clock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(clock.remainingMs.A).toBe(52000);
+  expect(clock.remainingMs.B).toBe(60000);
+  expect(clock.runningSide).toBe('B');
+  expect(clock.status).toBe('running');
+  await expect(page.locator('#clockA')).toHaveText('00:52');
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+
+  await page.reload();
+  const restored = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(restored.runningSide).toBe('B');
+  expect(restored.remainingMs.A).toBe(52000);
+  expect(restored.remainingMs.B).toBe(60000);
+});
+
+test('confirms a time-control change mid-game and restarts both clocks with the new preset', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+  });
+  await page.reload();
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+
+  await page.locator('#timeControlSelect').selectOption('1+2');
+  await expect(page.locator('#pendingBox')).toBeVisible();
+  await expect(page.locator('#timeControlSelect')).toHaveValue('1+2');
+  await page.locator('#pendingOkBtn').click();
+
+  await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  await expect(page.locator('#clockA')).toHaveText('01:00');
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(saved.timeControlId).toBe('1+2');
+  expect(saved.clockState.runningSide).toBe('A');
+});
+
+test('AI turns use the same clock and receive the selected increment', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  await page.locator('#modeSeg button[data-mode="ai"]').click();
+  await page.locator('#sideSeg button[data-side="B"]').click();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => window.__AQC_FAKE_TIME__.advance(400), startedAt);
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle', { timeout: 5000 });
+
+  const clock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(clock.remainingMs.A).toBe(184600);
+  expect(clock.runningSide).toBe('B');
+  expect(clock.status).toBe('running');
+});
+
+test('ends a local game when the active player clock reaches zero', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => {
+    window.__AQC_TEST_CLOCK__.setState({
+      timeControlId: '1+2',
+      initialMs: 60000,
+      incrementMs: 2000,
+      remainingMs: { A: 1000, B: 60000 },
+      status: 'running',
+      runningSide: 'A',
+      turnStartedAt: now
+    });
+    window.__AQC_FAKE_TIME__.advance(1001);
+    window.__AQC_TEST_CLOCK__.tick();
+  }, startedAt);
+
+  await expect(page.locator('#victoryModal')).toHaveClass(/show/);
+  await expect(page.locator('#winTitle')).toHaveText('Oniks Siyah Süreyle Kazandı');
+  await expect(page.locator('#scoreCountB')).toHaveText('1');
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(saved.winner).toBe('B');
+  expect(saved.winReason).toBe('timeout');
+  expect(saved.clockState.status).toBe('finished');
+  expect(saved.clockState.remainingMs.A).toBe(0);
+});
