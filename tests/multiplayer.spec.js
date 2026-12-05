@@ -6,6 +6,8 @@ test('shows online room controls while preserving the local starting game', asyn
   await expect(page.locator('#board .piece')).toHaveCount(12);
   await expect(page.locator('#onlineCreateBtn')).toBeVisible();
   await expect(page.locator('#onlineJoinBtn')).toBeVisible();
+  await expect(page.locator('#onlineCopyBtn')).toBeHidden();
+  await expect(page.locator('#onlineLeaveBtn')).toBeHidden();
   await expect(page.locator('#onlineUrl')).toHaveAttribute('type', 'url');
   await expect(page.locator('#onlineAnonKey')).toHaveAttribute('type', 'password');
   await expect(page.locator('#moveCount')).toHaveText('0 hamle');
