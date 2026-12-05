@@ -29,8 +29,8 @@ All Queens Chess, 5×5 karelik tahtada iki tarafın vezir benzeri taşlarla oyna
 - Yerel iki oyunculu oyun.
 - Yapay zekâya karşı tek oyunculu oyun.
 - Yapay zekâ zorlukları: Kolay, Orta, Zor.
-- Başlangıç düzenleri: Klasik ve Köşe.
-- Seçili başlangıç düzenindeki taş yuvaları kırmızı/siyah H sembollü helipad işaretleriyle gösterilir; taş başka kareye taşındıktan sonra da işaret başlangıç karesinde kalır.
+- Yeni oyunlar yalnızca Klasik başlangıç düzeniyle başlar; alternatif Köşe düzeni desteklenmez.
+- Tahta yüzeyi Mermer veya Ahşap olarak seçilebilir.
 - Tahta görünümü seçenekleri: Mermer ve ahşap.
 - Koyu/açık arayüz tercihi ve ses açma/kapama.
 - Satranç saati seçenekleri: Yıldırım 1+2, Standart 3+5 (varsayılan), Rahat 5+5 ve Uzun 10+5. İlk değer dakika, ikinci değer her geçerli hamle sonrası eklenecek saniyedir.
