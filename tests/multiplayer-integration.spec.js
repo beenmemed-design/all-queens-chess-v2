@@ -237,7 +237,8 @@ test('NOT_YOUR_TURN also triggers an authoritative refresh', async ({ page }) =>
   const mock = await installOnlineMock(page);
   await createOnlineRoom(page);
   mock.nextMoveError = 'NOT_YOUR_TURN';
-  await page.evaluate(() => window.__aqOnlineSubmitMove(10, 11));
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
   await expect(page.locator('#onlineMessage')).toContainText('eşitlendi');
   expect(mock.calls.filter((call) => call.action === 'get')).toHaveLength(2);
 });
@@ -291,8 +292,31 @@ test('remote victory resets layout, opens the victory modal and preserves error 
   }, terminalState);
   await expect(page.locator('#layoutSeg button[data-layout="classic"]')).toHaveClass(/active/);
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
+  await expect(page.locator('#winTitle')).toHaveText('Kırmızı Kazandı');
+  await expect(page.locator('#playAgainBtn')).toBeHidden();
+  await expect(page.locator('#inspectBtn')).toBeVisible();
   await expect(page.locator('#onlineMessage')).toHaveText('Örnek bağlantı hatası');
   await expect(page.locator('#onlineMessage')).toHaveAttribute('data-state', 'error');
+});
+
+test('new and disconnected online sessions clear stale error styling', async ({ page }) => {
+  const { initialGameState } = await import('../supabase/functions/_shared/game-rules.mjs');
+  await page.goto('/');
+  await page.evaluate((gameState) => {
+    window.allQueensChessOnline.moveError('Önceki bağlantı hatası');
+    window.allQueensChessOnline.setSession({
+      code: 'ABCD2345', roomId: 'room-test-1', side: 'A',
+      names: { A: 'Kırmızı', B: 'Siyah' }, gameState
+    });
+  }, initialGameState());
+  await expect(page.locator('#onlineMessage')).not.toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#playAgainBtn')).toBeHidden();
+  await page.evaluate(() => {
+    window.allQueensChessOnline.moveError('Yeni hata');
+    window.allQueensChessOnline.clearSession();
+  });
+  await expect(page.locator('#onlineMessage')).not.toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#playAgainBtn')).toBeVisible();
 });
 
 test('Edge Function creates and authenticates rooms without exposing token hashes', async () => {
