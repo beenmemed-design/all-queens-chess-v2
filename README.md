@@ -7,7 +7,7 @@
 1. Depodaki `index.html` dosyasını bilgisayarınıza indirin.
 2. Dosyayı güncel bir web tarayıcısında açın.
 
-Oyunu denemek için Node.js veya ayrıca bir kurulum gerekmez. Google Fonts bağlantısı kullanılamadığında tarayıcı yedek yazı tipleriyle devam eder.
+Oyunu yerel olarak denemek için Node.js veya ayrıca bir kurulum gerekmez. Google Fonts bağlantısı kullanılamadığında tarayıcı yedek yazı tipleriyle devam eder. **Çevrim içi oyun** ise yalnızca `index.html` dosyasıyla `file://` üzerinden çalışmaz: depo dosyalarının tamamını bir HTTP/HTTPS sunucusuyla açmak, Supabase projesini kurmak ve panelde Project URL ile publishable/anon key girmek gerekir.
 
 ## Geliştirme ve test
 
@@ -32,7 +32,11 @@ npm run test:ui
 ## Depo yapısı
 
 - `index.html` — oyun arayüzü, oyun kuralları ve yapay zekâ mantığını içeren mevcut uygulama.
-- `tests/game.spec.js` — Playwright tabanlı oyun, arayüz ve regresyon testleri.
+- `multiplayer-client.js` — Supabase Realtime istemcisi, oda oturumu ve yeniden bağlanma.
+- `supabase/functions/multiplayer/index.ts` — oda ve hamle API'si; oyuncu token'ı ve sunucu tarafı hamle doğrulaması.
+- `supabase/functions/_shared/game-rules.mjs` — Edge Function tarafından kullanılan saf oyun kuralları.
+- `supabase/migrations/` — oda tablosu, RLS ve süre sonu temizliği.
+- `tests/game.spec.js` ve `tests/multiplayer.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel ve sunucu kuralı testleri.
 - `.github/workflows/ci.yml` — otomatik test, güvenlik taraması ve CI kapısı.
 - `AGENTS.md` — ajanlar için genel çalışma kuralları.
 - `DEV.md` ve `AUDITOR.md` — geliştirme ve bağımsız denetim süreçleri.
