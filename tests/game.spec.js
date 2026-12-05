@@ -1634,23 +1634,34 @@ test('upgrades an existing version-one local save to the default 3+5 clock', asy
     Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
   });
   await page.reload();
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   const legacy = await page.evaluate(() => {
     const value = JSON.parse(localStorage.getItem('all_queens_chess_v1'));
     value.schemaVersion = 1;
     delete value.timeControlId;
     delete value.clockState;
     delete value.winReason;
+    for (const snapshot of value.history) delete snapshot.clockState;
     localStorage.setItem('all_queens_chess_v1', JSON.stringify(value));
     return true;
   });
   expect(legacy).toBe(true);
   await page.reload();
   await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
-  await expect(page.locator('#clockA')).toHaveText('03:00');
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   const upgraded = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
   expect(upgraded.schemaVersion).toBe(2);
   expect(upgraded.clockState.timeControlId).toBe('3+5');
-  expect(upgraded.clockState.runningSide).toBe('A');
+  expect(upgraded.clockState.runningSide).toBe('B');
+  expect(upgraded.history[0].clockState.timeControlId).toBe('3+5');
+  expect(upgraded.history[0].clockState.runningSide).toBe('A');
+
+  await page.locator('#undoBtn').click();
+  await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  const undone = await page.evaluate(() => window.__AQC_TEST_CLOCK__?.getState());
+  expect(undone.runningSide).toBe('A');
 });
 
 test('shows both player clocks and offers the four chess time controls with 3+5 as default', async ({ page }) => {
