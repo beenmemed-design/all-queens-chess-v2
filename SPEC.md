@@ -30,7 +30,6 @@ All Queens Chess, 5×5 karelik tahtada iki tarafın vezir benzeri taşlarla oyna
 - Yapay zekâya karşı tek oyunculu oyun.
 - Yapay zekâ zorlukları: Kolay, Orta, Zor.
 - Yeni oyunlar yalnızca Klasik başlangıç düzeniyle başlar; alternatif Köşe düzeni desteklenmez.
-- Tahta yüzeyi Mermer veya Ahşap olarak seçilebilir.
 - Tahta görünümü seçenekleri: Mermer ve ahşap.
 - Koyu/açık arayüz tercihi ve ses açma/kapama.
 - Satranç saati seçenekleri: Yıldırım 1+2, Standart 3+5 (varsayılan), Rahat 5+5 ve Uzun 10+5. İlk değer dakika, ikinci değer her geçerli hamle sonrası eklenecek saniyedir.
