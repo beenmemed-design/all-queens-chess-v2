@@ -76,6 +76,7 @@ alter table public.multiplayer_rooms
     end
     and (
       (clock_state->>'status' = 'running'
+        and jsonb_typeof(clock_state->'runningSide') = 'string'
         and clock_state->>'runningSide' in ('A', 'B')
         and jsonb_typeof(clock_state->'turnStartedAt') = 'number'
         and case
