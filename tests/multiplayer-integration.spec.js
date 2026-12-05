@@ -30,7 +30,7 @@ function clone(value) { return JSON.parse(JSON.stringify(value)); }
 async function installOnlineMock(page) {
   const { initialGameState, validatePlayerMove } = await import('../supabase/functions/_shared/game-rules.mjs');
   const { createClockState, startClock, advanceClockForMove } = await import('../supabase/functions/_shared/clock-rules.mjs');
-  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove, createClockState, startClock, advanceClockForMove };
+  const state = { calls: [], room: null, nextMoveError: null, nextActionError: null, validatePlayerMove, createClockState, startClock, advanceClockForMove };
   state.joinGuestForTest = () => {
     if (!state.room) throw new Error('No mocked room to join.');
     state.room.guest_name = 'Konuk';
@@ -57,6 +57,11 @@ async function installOnlineMock(page) {
     const json = (body, status = 200) => route.fulfill({
       status, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(body)
     });
+    if (state.nextActionError) {
+      const error = state.nextActionError;
+      state.nextActionError = null;
+      return json({ error }, error === 'ROOM_NOT_FOUND' ? 404 : 400);
+    }
     if (request.action === 'create') {
       state.room = {
         id: 'room-test-1', room_code: 'ABCD2345', host_name: request.name, guest_name: null,
@@ -224,6 +229,28 @@ test('host chooses a clock before room creation and the room locks that choice',
   await expect(page.locator('#localScoreTools')).toBeHidden();
 });
 
+test('online status text uses real player names', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await createOnlineRoom(page, mock, true);
+  await expect(page.locator('#nameA')).toHaveText('Mo');
+  await expect(page.locator('#nameB')).toHaveText('Konuk');
+  await expect(page.locator('#statusMain')).toHaveText('Sıra Mo oyuncusunda');
+});
+
+test('server room lookup errors are shown in Turkish instead of raw API codes', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  mock.nextActionError = 'ROOM_NOT_FOUND';
+  await page.goto('/');
+  await page.locator('#onlineUrl').fill('https://example.supabase.co');
+  await page.locator('#onlineAnonKey').fill('p'.repeat(40));
+  await page.locator('#onlineName').fill('Konuk');
+  await page.locator('#onlineRoomCode').fill('ABCD2345');
+  await page.locator('#onlineJoinBtn').click();
+  await expect(page.locator('#onlineMessage')).toHaveText('Oda bulunamadı veya süresi dolmuş.');
+  await expect(page.locator('#onlineMessage')).not.toContainText('ROOM_NOT_FOUND');
+  expect(mock.calls.map((call) => call.action)).toEqual(['join']);
+});
+
 test('online client joins an existing room as the black player', async ({ page }) => {
   const mock = await installOnlineMock(page);
   mock.room = {
@@ -316,6 +343,34 @@ test('NOT_YOUR_TURN also triggers an authoritative refresh', async ({ page }) =>
   await page.locator('#board .cell').nth(11).click();
   await expect(page.locator('#onlineMessage')).toContainText('eşitlendi');
   expect(mock.calls.filter((call) => call.action === 'get')).toHaveLength(2);
+});
+
+
+test('GAME_ALREADY_FINISHED refreshes the authoritative result and player name', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await createOnlineRoom(page, mock, true);
+  const sequence = [
+    [22, 18], [0, 12], [1, 16], [21, 17], [16, 11],
+    [23, 22], [10, 15], [14, 8], [3, 7], [8, 3],
+    [11, 10], [22, 23], [7, 5]
+  ];
+  let finished = (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState();
+  for (const [from, to] of sequence) {
+    finished = mock.validatePlayerMove(finished, finished.turn, from, to);
+  }
+  expect(finished.winner).toBe('A');
+  mock.room.game_state = finished;
+  mock.room.clock_state = {
+    ...mock.room.clock_state, status: 'finished', runningSide: null, turnStartedAt: null
+  };
+  mock.nextMoveError = 'GAME_ALREADY_FINISHED';
+
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+  await expect(page.locator('#statusMain')).toHaveText('Mo kazandı');
+  await expect(page.locator('#winTitle')).toHaveText('Mo Kazandı');
+  await expect(page.locator('#onlineMessage')).toHaveText('Oyun tamamlandı; güncel sonuç sunucudan eşitlendi.');
+  expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get', 'move', 'get']);
 });
 
 test('restores a saved online session through the server before reconnecting', async ({ page }) => {

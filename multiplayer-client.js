@@ -16,6 +16,42 @@
     el.dataset.state = isError ? 'error' : 'ok';
   }
 
+  const SERVER_ERROR_MESSAGES = {
+    METHOD_NOT_ALLOWED: 'Bu çevrim içi işlem desteklenmiyor.',
+    INVALID_JSON: 'Sunucuya gönderilen istek okunamadı. Tekrar dene.',
+    INVALID_NAME: 'Oyuncu adı 1–24 karakter olmalı.',
+    INVALID_TIME_CONTROL: 'Seçilen oyun saati geçersiz.',
+    ROOM_CODE_ALLOCATION_FAILED: 'Oda oluşturulamadı. Biraz sonra tekrar dene.',
+    INVALID_ROOM_OR_NAME: 'Oda kodu veya oyuncu adı geçersiz.',
+    ROOM_NOT_FOUND: 'Oda bulunamadı veya süresi dolmuş.',
+    ROOM_FULL: 'Bu oda zaten dolu.',
+    ROOM_NOT_READY_FOR_JOIN: 'Odaya henüz katılınamıyor. Oda sahibinin bağlantısını bekle.',
+    INVALID_SESSION: 'Çevrim içi oturum bilgisi geçersiz. Yeniden bağlan.',
+    UNAUTHORIZED: 'Bu odaya erişim doğrulanamadı. Yeniden bağlan.',
+    INVALID_MOVE: 'Gönderilen hamle biçimi geçersiz.',
+    GAME_ALREADY_FINISHED: 'Oyun sunucuda tamamlanmış.',
+    NOT_YOUR_TURN: 'Şu anda hamle sırası sende değil.',
+    NOT_YOUR_PIECE: 'Kendi vezirlerinden birini seçmelisin.',
+    ILLEGAL_MOVE: 'Bu kareye geçerli bir vezir hamlesi yapılamaz.',
+    CLOCK_NOT_RUNNING_FOR_PLAYER: 'Saatin çalışmadığı için şu anda hamle yapamazsın.',
+    INVALID_GAME_STATE_OR_MOVE: 'Oyun durumu veya hamle geçersiz.',
+    MOVE_CONFLICT_REFRESH_REQUIRED: 'Oyun güncellenmiş; tahta sunucudan yeniden eşitlenecek.',
+    UNKNOWN_ACTION: 'İstenen çevrim içi işlem tanınmadı.',
+    INTERNAL_ERROR: 'Sunucuda beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.'
+  };
+
+  const CLIENT_VALIDATION_MESSAGES = new Set([
+    'Geçerli Supabase Project URL gir. Örnek: https://proje-id.supabase.co',
+    'Supabase Publishable / anon key gerekli.',
+    'Oyuncu adı 1–24 karakter olmalı.',
+    'Sunucu geçerli JSON yanıtı döndürmedi.'
+  ]);
+
+  function friendlyError(error, fallback = 'Çevrim içi işlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.') {
+    const raw = error instanceof Error ? error.message : '';
+    return SERVER_ERROR_MESSAGES[raw] || (CLIENT_VALIDATION_MESSAGES.has(raw) ? raw : fallback);
+  }
+
   function readConfig() {
     const url = $('onlineUrl').value.trim().replace(/\/$/, '');
     const key = $('onlineAnonKey').value.trim();
@@ -200,7 +236,7 @@
         : await call('join', { name: config.name, code: $('onlineRoomCode').value.trim().toUpperCase() }, config);
       await activate(result, config);
     } catch (error) {
-      message(error instanceof Error ? error.message : 'Çevrim içi işlem başarısız.', true);
+      message(friendlyError(error, 'Çevrim içi işlem başarısız. Bağlantıyı ve oda bilgilerini kontrol edip tekrar dene.'), true);
     } finally {
       busy = false;
       if (!active) {
@@ -227,13 +263,18 @@
       scheduleClockExpiry(session);
     } catch (error) {
       if (active !== session) return;
-      message(error instanceof Error ? error.message : 'Hamle gönderilemedi.', true);
-      if (error instanceof Error && (error.message.includes('CONFLICT') || error.message.includes('NOT_YOUR_TURN'))) {
+      const errorCode = error instanceof Error ? error.message : '';
+      message(friendlyError(error, 'Hamle gönderilemedi. Bağlantıyı kontrol edip tekrar dene.'), true);
+      if (errorCode.includes('CONFLICT') || errorCode === 'NOT_YOUR_TURN' || errorCode === 'GAME_ALREADY_FINISHED') {
         try {
           await refresh(session);
-          if (active === session) message('Tahta güncel sunucu durumuyla eşitlendi.');
+          if (active === session) {
+            message(errorCode === 'GAME_ALREADY_FINISHED'
+              ? 'Oyun tamamlandı; güncel sonuç sunucudan eşitlendi.'
+              : 'Tahta güncel sunucu durumuyla eşitlendi.');
+          }
         } catch (refreshError) {
-          if (active === session) message('Oda eşitlenemedi: ' + refreshError.message, true);
+          if (active === session) message('Oda güncellenemedi. Bağlantıyı kontrol edip tekrar dene.', true);
         }
       }
     } finally {

@@ -459,6 +459,8 @@ test('recognizes a four-queen diagonal win', async ({ page }) => {
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
   await expect(page.locator('#scoreCountA')).toHaveText('1');
   await expect(page.locator('#scoreCountB')).toHaveText('0');
+  await expect(page.locator('#undoBtn')).toBeDisabled();
+  await expect(page.locator('#moveCount')).toHaveText('13 hamle');
 
   await page.reload();
   await expect(page.locator('#scoreCountA')).toHaveText('1');
@@ -525,6 +527,42 @@ test('declares a draw after the same board and side-to-move occur three times', 
   await expect(page.locator('#scoreCountA')).toHaveText('0');
   await expect(page.locator('#scoreCountB')).toHaveText('0');
 });
+
+test('restores the default local score note after score storage recovers', async ({ page }) => {
+  await page.addInitScript(() => {
+    const originalSetItem = Storage.prototype.setItem;
+    let scoreWrites = 0;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'all_queens_chess_scores_v1') {
+        scoreWrites += 1;
+        if (scoreWrites === 3) {
+          throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+        }
+      }
+      return originalSetItem.call(this, key, value);
+    };
+  });
+  await page.goto('/');
+  await expect(page.locator('#scoreStorageNote')).toHaveText('YEREL SERİ SKORU · BU TARAYICI');
+
+  const sequence = [
+    [22, 18], [0, 12], [1, 16], [21, 17], [16, 11],
+    [23, 22], [10, 15], [14, 8], [3, 7], [8, 3],
+    [11, 10], [22, 23], [7, 5]
+  ];
+  await page.evaluate((moves) => {
+    for (const [from, to] of moves) {
+      document.querySelectorAll('#board .cell')[from].click();
+      document.querySelectorAll('#board .cell')[to].click();
+    }
+  }, sequence);
+
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
+  await expect(page.locator('#scoreStorageNote')).toHaveText('Seri skoru bu tarayıcıya kaydedilemedi.');
+  await page.locator('#playAgainBtn').click();
+  await expect(page.locator('#scoreStorageNote')).toHaveText('YEREL SERİ SKORU · BU TARAYICI');
+});
+
 test('local series scores require confirmation before reset and remain reset after reload', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem('all_queens_chess_scores_v1', JSON.stringify({
