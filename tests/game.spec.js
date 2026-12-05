@@ -1628,6 +1628,26 @@ test('AI difficulty round robin completes seeded games with seat swaps', async (
   console.log('AI_ROUND_ROBIN ' + JSON.stringify({ scores, games: summary }));
 });
 
+test('upgrades an existing version-one local save to the default 3+5 clock', async ({ page }) => {
+  const legacy = await page.evaluate(() => {
+    const value = JSON.parse(localStorage.getItem('all_queens_chess_v1'));
+    value.schemaVersion = 1;
+    delete value.timeControlId;
+    delete value.clockState;
+    delete value.winReason;
+    localStorage.setItem('all_queens_chess_v1', JSON.stringify(value));
+    return true;
+  });
+  expect(legacy).toBe(true);
+  await page.reload();
+  await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
+  await expect(page.locator('#clockA')).toHaveText('03:00');
+  const upgraded = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(upgraded.schemaVersion).toBe(2);
+  expect(upgraded.clockState.timeControlId).toBe('3+5');
+  expect(upgraded.clockState.runningSide).toBe('A');
+});
+
 test('shows both player clocks and offers the four chess time controls with 3+5 as default', async ({ page }) => {
   await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
   await expect(page.locator('#timeControlSelect option')).toHaveCount(4);
