@@ -35,6 +35,7 @@ npm run test:ui
 - `multiplayer-client.js` — Supabase Realtime istemcisi, oda oturumu ve yeniden bağlanma.
 - `supabase/functions/multiplayer/index.ts` — oda ve hamle API'si; oyuncu token'ı ve sunucu tarafı hamle doğrulaması.
 - `supabase/functions/_shared/game-rules.mjs` — Edge Function tarafından kullanılan saf oyun kuralları.
+- `supabase/functions/_shared/clock-rules.mjs` — zaman seçenekleri, ek süre, sunucu saat hesabı ve süre dolumu.
 - `supabase/migrations/` — oda tablosu, RLS ve süre sonu temizliği.
 - `tests/game.spec.js` ve `tests/multiplayer.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel ve sunucu kuralı testleri.
 - `.github/workflows/ci.yml` — otomatik test, güvenlik taraması ve CI kapısı.
