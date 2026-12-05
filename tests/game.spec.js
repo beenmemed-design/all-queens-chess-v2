@@ -296,24 +296,41 @@ test('disables the FLIP slide when reduced motion is requested', async ({ page }
   await expect(page.locator('#board .piece')).toHaveCount(12);
 });
 
-test('renders the Staunton bishop silhouette with the existing material gradients', async ({ page }) => {
+test('renders jeweled five-point queen crowns instead of bishop mitres', async ({ page }) => {
   const pieces = await page.locator('#board .piece svg').evaluateAll((svgs) => svgs.map((svg) => ({
     viewBox: svg.getAttribute('viewBox'),
-    mitre: Boolean(svg.querySelector('[data-part="mitre"]')),
-    slit: Boolean(svg.querySelector('[data-part="mitre-slit"]')),
-    finialRadius: svg.querySelector('[data-part="finial"]')?.getAttribute('r') ?? null,
+    side: svg.getAttribute('data-side'),
+    crown: Boolean(svg.querySelector('[data-part="queen-crown"]')),
+    crownTips: svg.querySelectorAll('[data-part="crown-tip"]').length,
+    crownGem: Boolean(svg.querySelector('[data-part="crown-gem"]')),
+    bishopMitre: Boolean(svg.querySelector('[data-part="mitre"], [data-part="mitre-slit"]')),
     baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`))),
     bodyFill: svg.querySelector('[data-part="body"]')?.getAttribute('fill') ?? null
   })));
 
   expect(pieces).toHaveLength(12);
   expect(pieces.every((piece) => piece.viewBox === '0 0 100 100')).toBe(true);
-  expect(pieces.every((piece) => piece.mitre && piece.slit && piece.baseTiers)).toBe(true);
-  expect(pieces.every((piece) => piece.finialRadius === '4.1')).toBe(true);
+  expect(pieces.every((piece) => piece.crown && piece.crownGem && !piece.bishopMitre && piece.baseTiers)).toBe(true);
+  expect(pieces.every((piece) => piece.crownTips === 5)).toBe(true);
+  expect(pieces.filter((piece) => piece.side === 'A')).toHaveLength(6);
+  expect(pieces.filter((piece) => piece.side === 'B')).toHaveLength(6);
   expect(new Set(pieces.map((piece) => piece.bodyFill))).toEqual(new Set([
     'url(#qf-marble-A)',
     'url(#qf-marble-B)'
   ]));
+});
+
+test('keeps ruby-red and onyx-black queens on both board materials', async ({ page }) => {
+  await expect(page.locator('#nameA')).toHaveText('Yakut Kırmızı');
+  await expect(page.locator('#nameB')).toHaveText('Oniks Siyah');
+  await page.locator('#matSeg [data-mat="wood"]').click();
+  await expect(page.locator('#nameA')).toHaveText('Yakut Kırmızı');
+  await expect(page.locator('#nameB')).toHaveText('Oniks Siyah');
+
+  const fills = await page.locator('#board .piece svg [data-part="body"]').evaluateAll((bodies) =>
+    [...new Set(bodies.map((body) => body.getAttribute('fill')))].sort()
+  );
+  expect(fills).toEqual(['url(#qf-wood-A)', 'url(#qf-wood-B)']);
 });
 
 test('uses organic board gradients rather than repeated stripe textures', async ({ page }) => {
