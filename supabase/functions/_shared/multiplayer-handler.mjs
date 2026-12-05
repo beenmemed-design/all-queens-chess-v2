@@ -148,7 +148,7 @@ export function createMultiplayerHandler({
             clock_state: clockState
           }).select('id, room_code, host_name, game_state, clock_state, version, expires_at').single();
           if (!error && data) {
-            return json(request, { room: data, side: 'A', playerToken: token }, 200, allowedOrigin);
+            return json(request, { room: data, side: 'A', playerToken: token, serverNow: now() }, 200, allowedOrigin);
           }
           if (error?.code !== '23505') throw error;
         }
@@ -183,7 +183,7 @@ export function createMultiplayerHandler({
         if (error) throw error;
         if (!data) return fail(request, 'ROOM_FULL', 409, allowedOrigin);
         await publishRoomUpdate(db, data.id, data.version);
-        return json(request, { room: data, side: 'B', playerToken: token }, 200, allowedOrigin);
+        return json(request, { room: data, side: 'B', playerToken: token, serverNow: startedAt }, 200, allowedOrigin);
       }
 
       if (action === 'get' || action === 'move') {
@@ -228,6 +228,9 @@ export function createMultiplayerHandler({
         if (typeof body.from !== 'number' || !Number.isSafeInteger(body.from) ||
             typeof body.to !== 'number' || !Number.isSafeInteger(body.to)) {
           return fail(request, 'INVALID_MOVE', 400, allowedOrigin);
+        }
+        if (room.game_state.winner || room.game_state.isDraw) {
+          return fail(request, 'GAME_ALREADY_FINISHED', 409, allowedOrigin);
         }
         if (room.game_state.turn !== side) return fail(request, 'NOT_YOUR_TURN', 422, allowedOrigin);
         if (!room.clock_state || room.clock_state.status !== 'running' ||
