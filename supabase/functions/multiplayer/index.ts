@@ -118,6 +118,7 @@ Deno.serve(async (request: Request) => {
         .select('id, room_code, host_name, guest_name, game_state, version, expires_at').maybeSingle();
       if (error) throw error;
       if (!data) return fail(request, 'ROOM_FULL', 409);
+      await publishRoomUpdate(data.id, data.version);
       return json(request, { room: data, side: 'B', playerToken: token });
     }
 
