@@ -31,6 +31,13 @@ async function installOnlineMock(page) {
   const { initialGameState, validatePlayerMove } = await import('../supabase/functions/_shared/game-rules.mjs');
   const { createClockState, startClock, advanceClockForMove } = await import('../supabase/functions/_shared/clock-rules.mjs');
   const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove, createClockState, startClock, advanceClockForMove };
+  state.joinGuestForTest = () => {
+    if (!state.room) throw new Error('No mocked room to join.');
+    state.room.guest_name = 'Konuk';
+    state.room.clock_state = startClock(state.room.clock_state || createClockState(), 'A', Date.now());
+    state.room.version += 1;
+    return clone(state.room);
+  };
   await page.route('https://esm.sh/@supabase/supabase-js@2.89.0', (route) => route.fulfill({
     status: 200, contentType: 'application/javascript',
     headers: { 'access-control-allow-origin': '*' }, body: SUPABASE_MODULE
@@ -100,7 +107,7 @@ async function installOnlineMock(page) {
   return state;
 }
 
-async function createOnlineRoom(page) {
+async function createOnlineRoom(page, mock, withGuest = false) {
   await page.goto('/');
   await page.locator('#onlineUrl').fill('https://example.supabase.co');
   await page.locator('#onlineAnonKey').fill('p'.repeat(40));
@@ -108,6 +115,14 @@ async function createOnlineRoom(page) {
   await page.locator('#onlineCreateBtn').click();
   await expect(page.locator('#onlineCodeDisplay')).toHaveText('ABCD2345');
   await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
+  if (withGuest) {
+    const room = mock.joinGuestForTest();
+    await page.evaluate((value) => {
+      window.allQueensChessOnline.applyState(value.game_state, {
+        A: value.host_name, B: value.guest_name
+      }, value.clock_state);
+    }, room);
+  }
 }
 
 class FakeSupabase {
@@ -189,6 +204,23 @@ test('online client creates a room and establishes a guarded realtime channel', 
   expect(await page.evaluate(() => window.__mockRealtimeChannels.length)).toBe(1);
 });
 
+test('host chooses a clock before room creation and the room locks that choice', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await page.goto('/');
+  await page.locator('#timeControlSelect').selectOption('5+5');
+  await page.locator('#onlineUrl').fill('https://example.supabase.co');
+  await page.locator('#onlineAnonKey').fill('p'.repeat(40));
+  await page.locator('#onlineName').fill('Mo');
+  await page.locator('#onlineCreateBtn').click();
+
+  await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
+  expect(mock.calls[0].timeControlId).toBe('5+5');
+  expect(mock.room.clock_state.timeControlId).toBe('5+5');
+  await expect(page.locator('#clockA')).toHaveText('05:00');
+  await expect(page.locator('#clockB')).toHaveText('05:00');
+  await expect(page.locator('#timeControlSelect')).toBeDisabled();
+});
+
 test('online client joins an existing room as the black player', async ({ page }) => {
   const mock = await installOnlineMock(page);
   mock.room = {
@@ -211,7 +243,7 @@ test('online client joins an existing room as the black player', async ({ page }
 
 test('online client submits a legal move through board selection and renders the server response', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   await page.locator('#board .cell').nth(10).click();
   await expect(page.locator('#board .cell').nth(10)).toHaveClass(/selected/);
   await page.locator('#board .cell').nth(11).click();
@@ -259,7 +291,7 @@ test('a player cannot select or move while the other side owns the turn', async 
 
 test('online move conflict fetches and applies the authoritative server state', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   mock.nextMoveError = 'MOVE_CONFLICT_REFRESH_REQUIRED';
   await page.locator('#board .cell').nth(10).click();
   await page.locator('#board .cell').nth(11).click();
@@ -271,7 +303,7 @@ test('online move conflict fetches and applies the authoritative server state', 
 
 test('NOT_YOUR_TURN also triggers an authoritative refresh', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   mock.nextMoveError = 'NOT_YOUR_TURN';
   await page.locator('#board .cell').nth(10).click();
   await page.locator('#board .cell').nth(11).click();
