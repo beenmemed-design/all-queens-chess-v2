@@ -71,7 +71,7 @@ Ses, animasyon ve konfeti oyun kurallarından bağımsız olmalıdır. Efektleri
 - Tekrar sayımı hem tahta konumunu hem de hamle sırasını dikkate almalıdır.
 - Arayüz, oyun durumunu doğrudan ve kontrolsüz biçimde değiştirmemelidir.
 
-Önerilen kayıt şeması, mevcut kayıt biçiminin incelenmesi ve geriye dönük uyumluluk planı tamamlanmadan uygulanmayacaktır.
+Kayıt şeması sürümlüdür. Yerel saat verisi schemaVersion 2 ile saklanır; schemaVersion 0/1 kayıtları varsayılan 3+5 zaman kontrolüne ve geri alma geçmişinde saat anlık görüntülerine yükseltilir. İlerideki şema değişiklikleri ayrıca geriye dönük uyumluluk testi gerektirir.
 
 ### 4.1 Oyun saati ve çevrim içi otorite
 
@@ -83,6 +83,7 @@ Ses, animasyon ve konfeti oyun kurallarından bağımsız olmalıdır. Efektleri
 - Çevrim içi modda saat tek otorite olarak Supabase Edge Function tarafından hesaplanır. clock_state ile tahta durumu aynı sürüm kontrollü veritabanı güncellemesinde tutulur; istemci yalnızca sunucudan gelen süreyi görüntüler.
 - Çevrim içi oda saati ikinci oyuncu katıldığında başlar. Yenileme/yeniden bağlanma sunucu saatini geri yükler; istemci saati sonucu belirleyemez.
 - Migration 202612050002_chess_clocks.sql, mevcut odalara varsayılan 3+5 saat durumunu ekler.
+
 ## 5. Test mimarisi
 
 ### Birim testleri
