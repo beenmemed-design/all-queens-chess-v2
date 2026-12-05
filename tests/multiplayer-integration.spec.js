@@ -425,6 +425,11 @@ test('Edge Function defaults to 3+5, starts when the guest joins and adds increm
   const created = await (await edgeRequest(handler, { action: 'create', name: 'Ev Sahibi' })).json();
   expect(created.room.clock_state.timeControlId).toBe('3+5');
   expect(created.room.clock_state.status).toBe('waiting');
+  const prematureMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  });
+  expect(prematureMove.status).toBe(409);
+  expect((await prematureMove.json()).error).toBe('CLOCK_NOT_RUNNING_FOR_PLAYER');
 
   const joined = await (await edgeRequest(handler, {
     action: 'join', name: 'Konuk', code: created.room.room_code
