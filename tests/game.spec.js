@@ -1158,7 +1158,7 @@ test('rejects a repetition-search fixture that does not start from the official 
   expect(restored.moves).toHaveLength(0);
 });
 
-test('accepts a saved move history rooted in the official corner layout', async ({ page }) => {
+test('preserves an existing corner game but starts new games only in the classic layout', async ({ page }) => {
   const initial = [
     'B', null, 'B', null, 'B',
     null, 'B', null, 'B', null,
@@ -1182,6 +1182,16 @@ test('accepts a saved move history rooted in the official corner layout', async 
   await page.reload();
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   await expect(page.locator('#board .cell').nth(13).locator('.piece')).toHaveCount(1);
+  await expect(page.locator('#layoutSeg')).toHaveCount(0);
+
+  await page.locator('#resetBtn').click();
+  await expect(page.locator('#resetBtn')).toHaveText('Sıfırlamayı Onayla');
+  await page.locator('#resetBtn').click();
+  await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  await expect(page.locator('#board .cell').nth(0).locator('svg[data-side="B"]')).toHaveCount(1);
+  await expect(page.locator('#board .cell').nth(1).locator('svg[data-side="A"]')).toHaveCount(1);
+  await expect(page.locator('#board .cell').nth(10).locator('svg[data-side="A"]')).toHaveCount(1);
+  await expect(page.locator('#board .cell').nth(14).locator('svg[data-side="B"]')).toHaveCount(1);
 });
 
 test('rejects a move history whose first snapshot was altered from its official layout', async ({ page }) => {
