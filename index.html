@@ -286,37 +286,6 @@
       box-shadow: inset 0 1px 0 rgba(255,229,197,0.32), inset 0 -1px 0 rgba(58,34,18,0.25);
     }
 
-    .placement-marker {
-      position: absolute;
-      inset: 13%;
-      z-index: 1;
-      display: grid;
-      place-items: center;
-      border: 1.5px solid var(--placement-color);
-      border-radius: 50%;
-      background: var(--placement-tint);
-      opacity: 0.42;
-      pointer-events: none;
-    }
-    .placement-marker::before {
-      content: "";
-      position: absolute;
-      inset: 17%;
-      border: 1px dashed var(--placement-color);
-      border-radius: 50%;
-      opacity: 0.72;
-    }
-    .cell:has(.piece) .placement-marker { opacity: 0.14; }
-
-    .placement-marker-red {
-      --placement-color: #b91c1c;
-      --placement-tint: rgba(185,28,28,0.035);
-    }
-    .placement-marker-black {
-      --placement-color: #374151;
-      --placement-tint: rgba(55,65,81,0.035);
-    }
-
     .cell.last::after {
       content: "";
       position: absolute;
@@ -614,20 +583,20 @@
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
     <defs>
       <linearGradient id="qf-marble-A" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#ffe3d6"/><stop offset="24%" stop-color="#ef7670"/>
-        <stop offset="50%" stop-color="#ba2c3a"/><stop offset="76%" stop-color="#7c1726"/><stop offset="100%" stop-color="#ec756e"/>
+        <stop offset="0%" stop-color="#fff0e5"/><stop offset="22%" stop-color="#ee7778"/>
+        <stop offset="50%" stop-color="#bd1838"/><stop offset="78%" stop-color="#5d0c22"/><stop offset="100%" stop-color="#e65b65"/>
       </linearGradient>
       <linearGradient id="qf-marble-B" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#e8eff5"/><stop offset="24%" stop-color="#8897a9"/>
-        <stop offset="50%" stop-color="#2f3d4d"/><stop offset="76%" stop-color="#111a26"/><stop offset="100%" stop-color="#7b899b"/>
+        <stop offset="0%" stop-color="#f3f6fb"/><stop offset="22%" stop-color="#7b8798"/>
+        <stop offset="50%" stop-color="#1b2431"/><stop offset="78%" stop-color="#05080e"/><stop offset="100%" stop-color="#667386"/>
       </linearGradient>
       <linearGradient id="qf-wood-A" x1="12%" y1="0%" x2="88%" y2="100%">
-        <stop offset="0%" stop-color="#fff0df"/><stop offset="18%" stop-color="#f47c70"/>
-        <stop offset="48%" stop-color="#c92a3b"/><stop offset="76%" stop-color="#650e21"/><stop offset="100%" stop-color="#ef655d"/>
+        <stop offset="0%" stop-color="#fff0df"/><stop offset="20%" stop-color="#f07175"/>
+        <stop offset="50%" stop-color="#c21d3c"/><stop offset="78%" stop-color="#600c27"/><stop offset="100%" stop-color="#e75a62"/>
       </linearGradient>
       <linearGradient id="qf-wood-B" x1="12%" y1="0%" x2="88%" y2="100%">
-        <stop offset="0%" stop-color="#eef3f8"/><stop offset="18%" stop-color="#788594"/>
-        <stop offset="48%" stop-color="#27313e"/><stop offset="76%" stop-color="#070b12"/><stop offset="100%" stop-color="#657180"/>
+        <stop offset="0%" stop-color="#e9eef5"/><stop offset="20%" stop-color="#687587"/>
+        <stop offset="50%" stop-color="#151c28"/><stop offset="78%" stop-color="#03060b"/><stop offset="100%" stop-color="#566273"/>
       </linearGradient>
     </defs>
   </svg>
@@ -855,37 +824,43 @@
       const svgCache = {};
       function buildQueenSvg(mat, player) {
         const gradId = `qf-${mat}-${player}`;
-        const st = player === 'A' ? '#5b101d' : '#080e17';
-        const hi = player === 'A' ? '#fff0e6' : '#f2f6fb';
-        const metal = player === 'A' ? '#f1c56e' : '#b9c6d4';
-        const gem = '#d51c3d';
+        const st = player === 'A' ? '#64101f' : '#070b12';
+        const hi = player === 'A' ? '#fff0e4' : '#f0f5fb';
+        const metal = player === 'A' ? '#f2d18b' : '#d4dfeb';
+        const metalShade = player === 'A' ? '#9a6428' : '#536275';
+        const gem = player === 'A' ? '#f12f51' : '#9fc7e8';
+        const gemHi = player === 'A' ? '#ffb0b8' : '#eff8ff';
         const label = player === 'A' ? 'Yakut Kırmızı' : 'Oniks Siyah';
 
         return `<svg viewBox="0 0 100 100" data-side="${player}" role="img" aria-label="${label} veziri" style="width:100%;height:100%;overflow:visible">
-          <ellipse cx="50" cy="96" rx="34" ry="2.2" fill="#000000" opacity="0.18"/>
-          <path data-part="lower-base" d="M12 88 C13 84 29 81 50 81 C71 81 87 84 88 88 L83 95 C70 98 30 98 17 95 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.3" stroke-linejoin="round"/>
-          <path d="M17 88 C28 84.5 39 84 50 84 C61 84 72 84.5 83 88" fill="none" stroke="${metal}" stroke-width="1.25" opacity="0.9"/>
-          <path data-part="upper-base" d="M19 81 C21 77.5 34 75 50 75 C66 75 79 77.5 81 81 L77 86 C64 89 36 89 23 86 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1" stroke-linejoin="round"/>
-          <path d="M25 81 C34 78.5 42 78 50 78 C58 78 66 78.5 75 81" fill="none" stroke="${hi}" stroke-width="1.15" stroke-linecap="round" opacity="0.72"/>
-          <path data-part="body" d="M31 76 C35 71 40 68 42 63 C44 59 42 55 38 50 L62 50 C58 55 56 59 58 63 C60 68 65 71 69 76 C59 81 41 81 31 76 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path data-part="body-flourish" d="M38 72 C42 67 46 65 50 65 C54 65 58 67 62 72 M40 73 C44 70 47 69 50 69 C53 69 56 70 60 73" fill="none" stroke="${metal}" stroke-width="1.25" stroke-linecap="round" opacity="0.9"/>
-          <path d="M44 57 C46 60 47 62 50 63 C53 62 54 60 56 57" fill="none" stroke="${hi}" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
-          <path data-part="neck-ring" d="M37 48 C43 51 57 51 63 48 L65 53 C57 56 43 56 35 53 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>
-          <path d="M39 50 C45 52 55 52 61 50" fill="none" stroke="${metal}" stroke-width="1.25" stroke-linecap="round"/>
-          <path data-part="queen-crown" d="M16 24 L27 32 L32 14 L43 30 L50 8 L57 30 L68 14 L73 32 L84 24 L78 46 C64 52 36 52 22 46 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
-          <path d="M22 27 L31 35 L36 19 M43 32 L50 13 L57 32 M64 19 L69 35 L78 27" fill="none" stroke="${hi}" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
-          <path d="M24 45 C37 50 63 50 76 45" fill="none" stroke="${metal}" stroke-width="1.8" stroke-linecap="round"/>
-          <path data-part="crown-band" d="M23 45 C34 50 66 50 77 45 L75 51 C62 56 38 56 25 51 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="1.8" stroke-linejoin="round"/>
-          <circle data-part="crown-tip" cx="16" cy="24" r="2.4" fill="${metal}"/>
-          <circle data-part="crown-tip" cx="32" cy="14" r="2.4" fill="${metal}"/>
-          <circle data-part="crown-tip" cx="50" cy="8" r="2.8" fill="${metal}"/>
-          <circle data-part="crown-tip" cx="68" cy="14" r="2.4" fill="${metal}"/>
-          <circle data-part="crown-tip" cx="84" cy="24" r="2.4" fill="${metal}"/>
-          <path data-part="crown-gem" d="M50 31 L58 39 L50 47 L42 39 Z" fill="${gem}" stroke="${metal}" stroke-width="1.55" stroke-linejoin="round"/>
-          <path d="M50 34 L54.5 39 L50 44 Z" fill="#ffb0b9" opacity="0.72"/>
-          <path data-part="body-gem" d="M50 72 L54 76 L50 80 L46 76 Z" fill="${gem}" stroke="${metal}" stroke-width="1.1"/>
-          <path d="M20 89 C29 85.5 38 85 45 85 M27 81 C33 78.7 38 78 43 78 M37 52 C39 56 40 59 39 62" fill="none" stroke="${hi}" stroke-width="1.1" stroke-linecap="round" opacity="0.75"/>
-          <path d="M18 94 C34 97 66 97 82 94" fill="none" stroke="${metal}" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>
+          <ellipse cx="50" cy="96" rx="34" ry="2.1" fill="#000000" opacity="0.2"/>
+          <path data-part="lower-base" d="M11 87 C13 83 28 80 50 80 C72 80 87 83 89 87 L83 95 C69 98 31 98 17 95 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M15 88 C27 84 39 83 50 83 C61 83 73 84 85 88" fill="none" stroke="${metal}" stroke-width="1.55" stroke-linecap="round" opacity="0.92"/>
+          <path data-part="base-inlay" d="M18 92 C31 95 69 95 82 92" fill="none" stroke="${metalShade}" stroke-width="1.1" stroke-linecap="round" opacity="0.8"/>
+          <path data-part="upper-base" d="M19 79 C22 76 35 73.5 50 73.5 C65 73.5 78 76 81 79 L77 85 C64 88 36 88 23 85 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M24 80 C35 77 43 76.5 50 76.5 C57 76.5 65 77 76 80" fill="none" stroke="${hi}" stroke-width="1.15" stroke-linecap="round" opacity="0.78"/>
+          <path data-part="body" d="M32 74 C39 70 41 66 38 60 C35 55 33 51 37 46 C41 41 45 39 45 33 L55 33 C55 39 59 41 63 46 C67 51 65 55 62 60 C59 66 61 70 68 74 C58 80 42 80 32 74 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path data-part="body-flourish" d="M37 70 C42 66 46 64 50 64 C54 64 58 66 63 70 M40 72 C44 69 47 68 50 68 C53 68 56 69 60 72" fill="none" stroke="${metal}" stroke-width="1.4" stroke-linecap="round" opacity="0.94"/>
+          <path d="M39 56 C43 59 46 61 50 61 C54 61 57 59 61 56" fill="none" stroke="${hi}" stroke-width="1.1" stroke-linecap="round" opacity="0.72"/>
+          <path data-part="neck-ring" d="M37 45 C43 48 57 48 63 45 L65 50 C57 54 43 54 35 50 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M39 47 C45 50 55 50 61 47" fill="none" stroke="${metal}" stroke-width="1.45" stroke-linecap="round"/>
+          <path data-part="queen-crown" d="M18 31 L27 37 L31 20 L42 34 L50 8 L58 34 L69 20 L73 37 L82 31 L77 46 C63 52 37 52 23 46 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="2.6" stroke-linejoin="round"/>
+          <path d="M23 34 C31 42 41 45 50 45 C59 45 69 42 77 34" fill="none" stroke="${metal}" stroke-width="1.6" stroke-linecap="round" opacity="0.95"/>
+          <path d="M31 25 C36 35 43 39 50 40 C57 39 64 35 69 25" fill="none" stroke="${hi}" stroke-width="1.2" stroke-linecap="round" opacity="0.72"/>
+          <path data-part="crown-band" d="M23 45 C36 51 64 51 77 45 L75 52 C62 57 38 57 25 52 Z" fill="url(#${gradId})" stroke="${st}" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M27 48 C39 53 61 53 73 48" fill="none" stroke="${metal}" stroke-width="1.65" stroke-linecap="round"/>
+          <path data-part="crown-tip" d="M18 31 L21 25 L24 31 L21 36 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.8" stroke-linejoin="round"/>
+          <path data-part="crown-tip" d="M28 22 L31 15 L34 22 L31 27 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.8" stroke-linejoin="round"/>
+          <path data-part="crown-tip" d="M46 11 L50 4 L54 11 L50 17 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.8" stroke-linejoin="round"/>
+          <path data-part="crown-tip" d="M66 22 L69 15 L72 22 L69 27 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.8" stroke-linejoin="round"/>
+          <path data-part="crown-tip" d="M76 31 L79 25 L82 31 L79 36 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.8" stroke-linejoin="round"/>
+          <path data-part="crown-gem" d="M50 29 L58 37 L50 45 L42 37 Z" fill="${gem}" stroke="${metal}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M50 32 L55 37 L50 42 Z" fill="${gemHi}" opacity="0.82"/>
+          <path d="M34 41 L38 44 L34 47 L30 44 Z M66 41 L70 44 L66 47 L62 44 Z" fill="${metal}" stroke="${metalShade}" stroke-width="0.65"/>
+          <path data-part="body-gem" d="M50 61 L56 67 L50 73 L44 67 Z" fill="${gem}" stroke="${metal}" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M50 63 L53.5 67 L50 70 Z" fill="${gemHi}" opacity="0.78"/>
+          <path d="M19 89 C29 85 39 84 45 84 M27 80 C34 77 40 76 44 76 M37 51 C39 55 40 58 39 61" fill="none" stroke="${hi}" stroke-width="1.1" stroke-linecap="round" opacity="0.76"/>
+          <path d="M18 94 C34 97 66 97 82 94" fill="none" stroke="${metal}" stroke-width="1.2" stroke-linecap="round" opacity="0.86"/>
         </svg>`;
       }
       function queenSvg(player) {
@@ -1561,7 +1536,6 @@
         syncSettingsUi();
         $('bezel').className = `bezel ${boardMat}`;
         const targets = selected !== null ? legalMoves(board, selected) : [];
-        const startRows = layoutMode === 'classic' ? START_CLASSIC : START_CORNER;
         const winSet = new Set(winLines.flat());
         const over = Boolean(winner || isDraw);
         const aiBusy = gameMode === 'ai' && !over && turn === aiSide();
@@ -1569,7 +1543,6 @@
         for (let i = 0; i < N * N; i++) {
           const r = Math.floor(i / N), c = i % N, darkSq = (r + c) % 2 === 1;
           const p = board[i], isTarget = targets.includes(i), isWin = winSet.has(i);
-          const startingSide = startRows[r][c] === '.' ? null : startRows[r][c];
           const btn = cells[i];
           btn.className = `cell ${boardMat}-${darkSq ? 'dark' : 'light'}`;
           if (selected === i) btn.classList.add('selected');
@@ -1579,16 +1552,10 @@
           const isSliding = Boolean(p && moveToAnimate && moveToAnimate.to === i);
           if (isSliding) btn.classList.add('moving-piece');
           if (!over && !aiBusy && (p === turn || isTarget)) btn.classList.add('clickable');
-          if (startingSide) btn.setAttribute('data-starting-side', startingSide);
-          else btn.removeAttribute('data-starting-side');
-          const startColor = startingSide === 'A' ? 'Kırmızı' : startingSide === 'B' ? 'Siyah' : '';
-          btn.setAttribute('aria-label', `${coord(i)}: ${p ? pName(p) + ' veziri' : 'boş'}${isTarget ? ', gidilebilir' : ''}${startColor ? `, ${startColor} başlangıç yuvası` : ''}`);
+          btn.removeAttribute('data-starting-side');
+          btn.setAttribute('aria-label', `${coord(i)}: ${p ? pName(p) + ' veziri' : 'boş'}${isTarget ? ', gidilebilir' : ''}`);
 
           let html = '';
-          if (startingSide) {
-            const markerColor = startingSide === 'A' ? 'red' : 'black';
-            html += `<span class="placement-marker placement-marker-${markerColor}" aria-hidden="true"></span>`;
-          }
           if (hintMove && (hintMove.from === i || hintMove.to === i) && !isWin) {
             html += '<span class="hint-ring" aria-hidden="true"></span>';
           }
