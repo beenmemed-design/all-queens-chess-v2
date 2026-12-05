@@ -600,7 +600,6 @@
       .frame { grid-template-columns: 20px minmax(0, 1fr); gap: 4px; }
       .gridcell, .cell { min-width: 0; min-height: 0; }
       .player { gap: 7px; padding: 8px; }
-      .player-avatar { width: 32px; height: 32px; }
       .player-clock { min-width: 62px; padding: 6px 5px; font-size: 15px; }
       .player-name { font-size: 12px; }
       .player-sub { font-size: 10px; gap: 3px; }
@@ -1361,7 +1360,15 @@
       if (window.__AQC_TEST_HOOKS__) {
         window.__AQC_TEST_CLOCK__ = {
           getState: () => cloneClockState(clockState),
-          setState(value) { clockState = cloneClockState(value); renderClock(); },
+          setState(value) {
+            clockState = cloneClockState(value);
+            if (value && Object.hasOwn(TIME_CONTROLS, value.timeControlId)) {
+              timeControlId = value.timeControlId;
+              $('timeControlSelect').value = timeControlId;
+            }
+            saveState();
+            renderClock();
+          },
           tick: () => tickClock()
         };
         window.__AQC_TEST_AI__ = {
