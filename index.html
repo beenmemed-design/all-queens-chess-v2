@@ -1354,6 +1354,10 @@
       }
 
       function requestConfigChange(cfg) {
+        if (onlineSession) {
+          onlineMoveError('Çevrim içi oyunda oyun modu ve başlangıç düzeni değiştirilemez.');
+          return;
+        }
         const over = Boolean(winner || isDraw);
         if (moves.length > 0 && !over) {
           const wasOpen = Boolean(pendingConfig);
