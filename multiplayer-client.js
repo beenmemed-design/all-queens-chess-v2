@@ -46,19 +46,24 @@
   }
 
   function stopRealtime() {
-    if (client && channel) client.removeChannel(channel);
+    const previousClient = client;
+    const previousChannel = channel;
     channel = null;
     client = null;
+    if (previousClient && previousChannel) previousClient.removeChannel(previousChannel);
   }
 
-  async function refresh() {
-    if (!active) return;
-    const result = await call('get', { roomId: active.roomId, token: active.token });
+  async function refresh(expectedSession = active) {
+    if (!expectedSession || active !== expectedSession) return;
+    const result = await call('get', {
+      roomId: expectedSession.roomId, token: expectedSession.token
+    }, expectedSession);
+    if (active !== expectedSession) return;
     const room = result.room;
-    active.names = { A: room.host_name, B: room.guest_name || 'İkinci Oyuncu' };
-    active.gameState = room.game_state;
-    active.version = room.version;
-    window.allQueensChessOnline?.applyState(room.game_state, active.names);
+    expectedSession.names = { A: room.host_name, B: room.guest_name || 'İkinci Oyuncu' };
+    expectedSession.gameState = room.game_state;
+    expectedSession.version = room.version;
+    window.allQueensChessOnline?.applyState(room.game_state, expectedSession.names);
     persist();
   }
 
@@ -68,31 +73,55 @@
   }
 
   async function connectRealtime() {
+    const session = active;
+    if (!session) return;
     stopRealtime();
     if (!createClient) {
       const supabaseModule = await import('https://esm.sh/@supabase/supabase-js@2.89.0');
       createClient = supabaseModule.createClient;
     }
-    client = createClient(active.url, active.key, {
+    if (active !== session) return;
+
+    const realtimeClient = createClient(session.url, session.key, {
       auth: { persistSession: false, autoRefreshToken: false },
       realtime: { params: { eventsPerSecond: 5 } }
     });
-    channel = client.channel('room:' + active.roomId);
-    channel.on('presence', { event: 'sync' }, () => {
-      const peers = Object.values(channel.presenceState()).flat();
-      const opponentOnline = peers.some((peer) => peer.side !== active.side);
-      refresh().catch((error) => message('Oda durumu alınamadı: ' + error.message, true));
-      if (opponentOnline) message('Rakip çevrim içi · Oda kodu: ' + active.code);
-      else message('Rakip bağlantısı bekleniyor · Oda kodu: ' + active.code);
+    const realtimeChannel = realtimeClient.channel('room:' + session.roomId);
+    client = realtimeClient;
+    channel = realtimeChannel;
+    const isCurrent = () => active === session &&
+      client === realtimeClient && channel === realtimeChannel;
+
+    realtimeChannel.on('presence', { event: 'sync' }, async () => {
+      if (!isCurrent()) return;
+      try {
+        const peers = Object.values(realtimeChannel.presenceState()).flat();
+        const opponentOnline = peers.some((peer) => peer.side !== session.side);
+        await refresh(session);
+        if (!isCurrent()) return;
+        message(opponentOnline
+          ? 'Rakip çevrim içi · Oda kodu: ' + session.code
+          : 'Rakip bağlantısı bekleniyor · Oda kodu: ' + session.code);
+      } catch (error) {
+        if (isCurrent()) message('Oda durumu alınamadı: ' + error.message, true);
+      }
     });
-    channel.on('broadcast', { event: 'room-updated' }, async () => {
-      try { await refresh(); }
-      catch (error) { message('Oda güncellenemedi: ' + error.message, true); }
+    realtimeChannel.on('broadcast', { event: 'room-updated' }, async () => {
+      if (!isCurrent()) return;
+      try { await refresh(session); }
+      catch (error) {
+        if (isCurrent()) message('Oda güncellenemedi: ' + error.message, true);
+      }
     });
-    channel.subscribe((status) => {
+    realtimeChannel.subscribe((status) => {
+      if (!isCurrent()) return;
       if (status === 'SUBSCRIBED') {
-        channel.track({ side: active.side, name: active.name, online_at: new Date().toISOString() });
-        message('Canlı bağlantı kuruldu · Oda kodu: ' + active.code);
+        Promise.resolve(realtimeChannel.track({
+          side: session.side, name: session.name, online_at: new Date().toISOString()
+        })).catch((error) => {
+          if (isCurrent()) message('Canlı bağlantı kurulamadı: ' + error.message, true);
+        });
+        message('Canlı bağlantı kuruldu · Oda kodu: ' + session.code);
       }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         message('Canlı bağlantı kesildi. Yeniden bağlanmayı dene.', true);
@@ -154,20 +183,25 @@
   }
 
   window.__aqOnlineSubmitMove = async (from, to) => {
-    if (!active || busy) return;
+    const session = active;
+    if (!session || busy) return;
     busy = true;
     try {
       const result = await call('move', {
-        roomId: active.roomId, token: active.token, from, to
-      });
-      active.gameState = result.room.game_state;
-      active.version = result.room.version;
-      window.allQueensChessOnline?.applyState(active.gameState, active.names);
+        roomId: session.roomId, token: session.token, from, to
+      }, session);
+      if (active !== session) return;
+      session.gameState = result.room.game_state;
+      session.version = result.room.version;
+      window.allQueensChessOnline?.applyState(session.gameState, session.names);
     } catch (error) {
+      if (active !== session) return;
       message(error instanceof Error ? error.message : 'Hamle gönderilemedi.', true);
       if (error instanceof Error && (error.message.includes('CONFLICT') || error.message.includes('NOT_YOUR_TURN'))) {
-        try { await refresh(); }
-        catch (refreshError) { message('Oda eşitlenemedi: ' + refreshError.message, true); }
+        try { await refresh(session); }
+        catch (refreshError) {
+          if (active === session) message('Oda eşitlenemedi: ' + refreshError.message, true);
+        }
       }
     } finally {
       busy = false;
