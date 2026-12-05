@@ -284,7 +284,7 @@ test('renders ornate ruby and onyx queens with five jeweled crown points', async
     bodyGem: Boolean(svg.querySelector('[data-part="body-gem"]')),
     bodyFlourish: Boolean(svg.querySelector('[data-part="body-flourish"]')),
     bishopMitre: Boolean(svg.querySelector('[data-part="mitre"], [data-part="mitre-slit"]')),
-    baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`)),
+    baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`))),
     bodyFill: svg.querySelector('[data-part="body"]')?.getAttribute('fill') ?? null
   })));
 
