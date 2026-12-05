@@ -108,8 +108,10 @@
     });
     realtimeChannel.on('broadcast', { event: 'room-updated' }, async () => {
       if (!isCurrent()) return;
-      try { await refresh(session); }
-      catch (error) {
+      try {
+        await refresh(session);
+        if (isCurrent()) message('Oda güncellendi · Tahta eşitlendi.');
+      } catch (error) {
         if (isCurrent()) message('Oda güncellenemedi: ' + error.message, true);
       }
     });
@@ -198,8 +200,10 @@
       if (active !== session) return;
       message(error instanceof Error ? error.message : 'Hamle gönderilemedi.', true);
       if (error instanceof Error && (error.message.includes('CONFLICT') || error.message.includes('NOT_YOUR_TURN'))) {
-        try { await refresh(session); }
-        catch (refreshError) {
+        try {
+          await refresh(session);
+          if (active === session) message('Tahta güncel sunucu durumuyla eşitlendi.');
+        } catch (refreshError) {
           if (active === session) message('Oda eşitlenemedi: ' + refreshError.message, true);
         }
       }
