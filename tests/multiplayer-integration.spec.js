@@ -438,6 +438,13 @@ test('Edge Function defaults to 3+5, starts when the guest joins and adds increm
   expect(joined.room.clock_state.runningSide).toBe('A');
   expect(joined.room.clock_state.remainingMs.A).toBe(180000);
 
+  const illegalMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 10
+  });
+  expect(illegalMove.status).toBe(422);
+  expect(db.room.clock_state.remainingMs.A).toBe(180000);
+  expect(db.room.clock_state.runningSide).toBe('A');
+
   now += 12000;
   const moved = await (await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
