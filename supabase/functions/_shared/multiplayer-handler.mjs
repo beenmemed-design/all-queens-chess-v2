@@ -229,6 +229,7 @@ export function createMultiplayerHandler({
             typeof body.to !== 'number' || !Number.isSafeInteger(body.to)) {
           return fail(request, 'INVALID_MOVE', 400, allowedOrigin);
         }
+        if (room.game_state.turn !== side) return fail(request, 'NOT_YOUR_TURN', 422, allowedOrigin);
         if (!room.clock_state || room.clock_state.status !== 'running' ||
             room.clock_state.runningSide !== side) {
           return fail(request, 'CLOCK_NOT_RUNNING_FOR_PLAYER', 409, allowedOrigin);
