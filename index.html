@@ -548,7 +548,7 @@
       color: var(--text);
       box-shadow: 0 1px 3px rgba(0,0,0,0.18);
     }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .settings-single { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 
     .pending-box {
       margin-top: 12px;
@@ -785,19 +785,12 @@
         </select>
         <p class="clock-help">Her oyuncunun ayrı saati vardır. Hamle başına ek süre, geçerli hamle tamamlandığında eklenir.</p>
 
-        <div class="two-col">
+        <div class="settings-single">
           <div>
             <div class="label">Tahta Yüzeyi</div>
             <div class="seg cols-2" id="matSeg">
               <button type="button" data-mat="marble" class="active">Mermer</button>
               <button type="button" data-mat="wood">Ahşap</button>
-            </div>
-          </div>
-          <div>
-            <div class="label">Başlangıç</div>
-            <div class="seg cols-2" id="layoutSeg">
-              <button type="button" data-layout="classic" class="active">Klasik</button>
-              <button type="button" data-layout="corner">Köşe</button>
             </div>
           </div>
         </div>
@@ -896,6 +889,7 @@
       const STORAGE_KEY = 'all_queens_chess_v1';
       const SCORE_STORAGE_KEY = 'all_queens_chess_scores_v1';
       const START_CLASSIC = ['BABAB', '.....', 'A...B', '.....', 'ABABA'];
+      // Legacy saved games only: retain replay compatibility; new games always use START_CLASSIC.
       const START_CORNER  = ['B.B.B', '.B.B.', 'B...A', '.A.A.', 'A.A.A'];
       const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
       const LINE_DIRS = [[0,1],[1,0],[1,1],[1,-1]];
@@ -1662,7 +1656,7 @@
 
       function requestConfigChange(cfg) {
         if (onlineSession) {
-          onlineMoveError('Çevrim içi oyunda oyun modu ve başlangıç düzeni değiştirilemez.');
+          onlineMoveError('Çevrim içi oyunda oyun ayarları değiştirilemez.');
           return;
         }
         const over = Boolean(winner || isDraw);
@@ -1681,7 +1675,6 @@
       function applyConfigAndRestart(cfg) {
         if (cfg.gameMode) gameMode = cfg.gameMode;
         if (cfg.humanSide) humanSide = cfg.humanSide;
-        if (cfg.layoutMode) layoutMode = cfg.layoutMode;
         if (cfg.timeControlId && Object.hasOwn(TIME_CONTROLS, cfg.timeControlId)) timeControlId = cfg.timeControlId;
         setPendingConfig(null);
         newGame();
@@ -1749,9 +1742,9 @@
         }
         clearTimeout(aiTimer); clearTimeout(modalTimer); clearConfetti();
         setConfirmReset(false); setPendingConfig(null);
-        const rows = layoutMode === 'classic' ? START_CLASSIC : START_CORNER;
+        layoutMode = 'classic';
         board = [];
-        for (const row of rows) for (const ch of row) board.push(ch === '.' ? null : ch);
+        for (const row of START_CLASSIC) for (const ch of row) board.push(ch === '.' ? null : ch);
         turn = 'A'; selected = null; history = []; moves = []; lastMove = null;
         hintMove = null; popIdx = null; pendingSlide = null; winner = null; winReason = null; winLines = []; isDraw = false; drawReason = null;
         clockState = createLocalClock(timeControlId, turn);
@@ -1854,7 +1847,6 @@
         $('diffSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.diff === difficulty));
         $('sideSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.side === humanSide));
         $('matSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.mat === boardMat));
-        $('layoutSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.layout === layoutMode));
         $('timeControlSelect').value = pendingConfig?.timeControlId || timeControlId;
         $('timeControlSelect').disabled = Boolean(onlineSession);
         $('pendingBox').style.display = pendingConfig ? 'block' : 'none';
@@ -1865,7 +1857,7 @@
             ? 'Oyuncu sırası'
             : pendingConfig.timeControlId
             ? 'Oyun süresi'
-            : 'Başlangıç düzeni';
+            : 'Oyun ayarı';
           $('pendingText').textContent = `Devam eden oyun sıfırlanıp ${label.toLowerCase()} değiştirilsin mi?`;
         }
       }
@@ -2111,12 +2103,6 @@
         boardMat = b.dataset.mat;
         saveState();
         render();
-      });
-
-      $('layoutSeg').addEventListener('click', (e) => {
-        const b = e.target.closest('button[data-layout]');
-        if (!b || b.dataset.layout === layoutMode) return;
-        requestConfigChange({ layoutMode: b.dataset.layout });
       });
 
       $('timeControlSelect').addEventListener('change', (e) => {
