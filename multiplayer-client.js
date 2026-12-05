@@ -161,7 +161,7 @@
       window.allQueensChessOnline?.applyState(active.gameState, active.names);
     } catch (error) {
       message(error instanceof Error ? error.message : 'Hamle gönderilemedi.', true);
-      if (error instanceof Error && error.message.includes('CONFLICT')) {
+      if (error instanceof Error && (error.message.includes('CONFLICT') || error.message.includes('NOT_YOUR_TURN'))) {
         try { await refresh(); }
         catch (refreshError) { message('Oda eşitlenemedi: ' + refreshError.message, true); }
       }
