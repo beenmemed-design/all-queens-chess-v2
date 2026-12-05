@@ -1801,8 +1801,16 @@
         const clockWaiting = Boolean(onlineSession && clockState?.status === 'waiting');
         $('cardA').classList.toggle('active', (!over && !clockWaiting && turn === 'A') || winner === 'A');
         $('cardB').classList.toggle('active', (!over && !clockWaiting && turn === 'B') || winner === 'B');
-        $('tagA').textContent = winner === 'A' ? 'Kazandı' : isDraw ? 'Berabere' : clockWaiting ? 'Rakip bekleniyor' : turn === 'A' ? (aiBusy && aiSide() === 'A' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
-        $('tagB').textContent = winner === 'B' ? 'Kazandı' : isDraw ? 'Berabere' : clockWaiting ? 'Hazır' : turn === 'B' ? (aiBusy && aiSide() === 'B' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
+        const sideLabel = (side) => {
+          if (winner === side) return 'Kazandı';
+          if (isDraw) return 'Berabere';
+          if (clockWaiting) return side === 'A' ? 'Rakip bekleniyor' : 'Hazır';
+          if (turn !== side) return 'Bekliyor';
+          if (onlineSession) return onlineSession.side === side ? 'Sıra Sende' : 'Hamle Bekleniyor';
+          return aiBusy && aiSide() === side ? 'Düşünüyor' : 'Sıra Sende';
+        };
+        $('tagA').textContent = sideLabel('A');
+        $('tagB').textContent = sideLabel('B');
 
         $('statusBox').className = 'status-box' + (over ? ' over' : '');
         $('moveCount').textContent = `${moves.length} hamle`;
