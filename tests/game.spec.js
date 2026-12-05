@@ -457,6 +457,14 @@ test('recognizes a four-queen diagonal win', async ({ page }) => {
 
   await expect(page.locator('#statusMain')).toHaveText('Yakut Kırmızı kazandı');
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+
+  await page.reload();
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+  await page.locator('#playAgainBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('1');
 });
 
 test('declares a draw after the same board and side-to-move occur three times', async ({ page }) => {
@@ -514,7 +522,37 @@ test('declares a draw after the same board and side-to-move occur three times', 
   await expect(page.locator('#statusMain')).toHaveText('Oyun berabere');
   await expect(page.locator('#statusNote')).toContainText('3 kez tekrarlandı');
   await expect(page.locator('#moveCount')).toHaveText('8 hamle');
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
 });
+test('local series scores require confirmation before reset and remain reset after reload', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('all_queens_chess_scores_v1', JSON.stringify({
+      version: 1,
+      wins: { A: 4, B: 2 },
+      activeGameId: 'active-score-reset-test',
+      lastCreditedGameId: 'previous-game'
+    }));
+  });
+  await page.reload();
+
+  await expect(page.locator('#scoreCountA')).toHaveText('4');
+  await expect(page.locator('#scoreCountB')).toHaveText('2');
+  await page.locator('#scoreResetBtn').click();
+  await expect(page.locator('#scoreResetModal')).toHaveClass(/show/);
+  await page.locator('#cancelScoreResetBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('4');
+  await expect(page.locator('#scoreCountB')).toHaveText('2');
+
+  await page.locator('#scoreResetBtn').click();
+  await page.locator('#confirmScoreResetBtn').click();
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+  await page.reload();
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
+  await expect(page.locator('#scoreCountB')).toHaveText('0');
+});
+
 test('valid six-versus-six positions cannot stalemate before a four-in-line win', () => {
   const wins = [];
   for (let r = 0; r < 5; r++) {
@@ -1832,6 +1870,8 @@ test('ends a local game when the active player clock reaches zero', async ({ pag
 
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
   await expect(page.locator('#winTitle')).toHaveText('Oniks Siyah Süreyle Kazandı');
+  await expect(page.locator('#scoreCountB')).toHaveText('1');
+  await expect(page.locator('#scoreCountA')).toHaveText('0');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
   expect(saved.winner).toBe('B');
   expect(saved.winReason).toBe('timeout');
