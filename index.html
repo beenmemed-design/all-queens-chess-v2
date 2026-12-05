@@ -1675,7 +1675,13 @@
         newGame();
       });
 
-      $('playAgainBtn').addEventListener('click', newGame);
+      $('playAgainBtn').addEventListener('click', () => {
+        if (onlineSession) {
+          onlineMoveError('Çevrim içi oyunda yeni bir yerel oyun için önce bağlantıyı kes.');
+          return;
+        }
+        newGame();
+      });
       $('inspectBtn').addEventListener('click', closeModals);
       $('rulesBtn').addEventListener('click', () => openModal($('rulesModal'), '#closeRulesBtn'));
       $('closeRulesBtn').addEventListener('click', closeModals);
@@ -1740,9 +1746,14 @@
 
       let onlineSession = null;
       let applyingRemoteMove = false;
+      function setOnlineMessage(value, isError = false) {
+        const messageEl = $('onlineMessage');
+        messageEl.textContent = value;
+        if (isError) messageEl.dataset.state = 'error';
+        else messageEl.removeAttribute('data-state');
+      }
       function onlineMoveError(message) {
-        $('onlineMessage').textContent = message;
-        $('onlineMessage').setAttribute('data-state', 'error');
+        setOnlineMessage(message, true);
       }
       function applyOnlineRoomState(remoteState, side, names) {
         if (!remoteState || !Array.isArray(remoteState.board) || remoteState.board.length !== 25 ||
@@ -1767,8 +1778,11 @@
           render();
 
           if (winner) {
-            $('winTitle').textContent = `${pName(winner)} Kazandı`;
-            $('winSub').textContent = `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            const winnerName = onlineSession?.names?.[winner] || names?.[winner] || pName(winner);
+            $('winTitle').textContent = `${winnerName} Kazandı`;
+            $('winSub').textContent = onlineSession
+              ? `${winnerName}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı. Yeni bir yerel oyun için sonuç penceresini kapatıp bağlantıyı kes.`
+              : `${winnerName}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
             $('winCoords').textContent = winLines.length
               ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
               : `${moves.length} hamle`;
@@ -1776,15 +1790,18 @@
               sound('win');
               launchConfetti();
             }
-            openModal($('victoryModal'), '#playAgainBtn');
+            openModal($('victoryModal'), onlineSession ? '#inspectBtn' : '#playAgainBtn');
           } else if (isDraw) {
             $('winTitle').textContent = 'Oyun Berabere';
-            $('winSub').textContent = drawReason === 'repetition'
+            const drawDescription = drawReason === 'repetition'
               ? 'Aynı tahta konumu 3 kez tekrarlandığı için oyun berabere sonuçlandı.'
               : 'Sırası gelen oyuncunun oynayabileceği hiçbir hamle kalmadı.';
+            $('winSub').textContent = onlineSession
+              ? drawDescription + ' Yeni bir yerel oyun için sonuç penceresini kapatıp bağlantıyı kes.'
+              : drawDescription;
             $('winCoords').textContent = `${moves.length} hamle`;
             if (!wasFinished) sound('draw');
-            openModal($('victoryModal'), '#playAgainBtn');
+            openModal($('victoryModal'), onlineSession ? '#inspectBtn' : '#playAgainBtn');
           }
         } finally {
           applyingRemoteMove = false;
@@ -1793,6 +1810,7 @@
       window.allQueensChessOnline = {
         setSession(session) {
           onlineSession = session;
+          $('playAgainBtn').hidden = true;
           gameMode = 'pvp';
           applyOnlineRoomState(session.gameState, session.side, session.names);
           $('onlineCodeDisplay').textContent = session.code;
@@ -1801,9 +1819,9 @@
           $('onlineLeaveBtn').hidden = false;
           $('onlineCreateBtn').disabled = true;
           $('onlineJoinBtn').disabled = true;
-          $('onlineMessage').textContent = session.side === 'A'
+          setOnlineMessage(session.side === 'A'
             ? 'Oda hazır. Kodu arkadaşına gönder; ikinci oyuncu katılınca başlayabilirsiniz.'
-            : 'Odaya katıldın. Kırmızı oyuncunun hamlesi bekleniyor.';
+            : 'Odaya katıldın. Kırmızı oyuncunun hamlesi bekleniyor.');
         },
         applyState(state, names) {
           if (!onlineSession) return;
@@ -1818,8 +1836,9 @@
           $('onlineLeaveBtn').hidden = true;
           $('onlineCreateBtn').disabled = false;
           $('onlineJoinBtn').disabled = false;
+          $('playAgainBtn').hidden = false;
           newGame();
-          $('onlineMessage').textContent = 'Çevrim içi oturum kapatıldı. Yerel oyun modundasın.';
+          setOnlineMessage('Çevrim içi oturum kapatıldı. Yerel oyun modundasın.');
         },
         moveError: onlineMoveError,
         get side() { return onlineSession?.side || null; },
