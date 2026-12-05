@@ -7,6 +7,7 @@
   let client = null;
   let createClient = null;
   let busy = false;
+  let clockExpiryTimer = null;
 
   function message(value, isError = false) {
     const el = $('onlineMessage');
@@ -50,7 +51,27 @@
     const previousChannel = channel;
     channel = null;
     client = null;
+    clearTimeout(clockExpiryTimer);
+    clockExpiryTimer = null;
     if (previousClient && previousChannel) previousClient.removeChannel(previousChannel);
+  }
+
+  function scheduleClockExpiry(session) {
+    clearTimeout(clockExpiryTimer);
+    clockExpiryTimer = null;
+    const clock = session?.clockState;
+    if (!clock || clock.status !== 'running' || !['A', 'B'].includes(clock.runningSide)) return;
+    const remaining = Number(clock.remainingMs?.[clock.runningSide]);
+    const startedAt = Number(clock.turnStartedAt);
+    if (!Number.isFinite(remaining) || !Number.isFinite(startedAt)) return;
+    const serverNow = Date.now() + (session.serverTimeOffsetMs || 0);
+    const delay = Math.max(250, remaining - Math.max(0, serverNow - startedAt) + 120);
+    clockExpiryTimer = setTimeout(() => {
+      if (active !== session) return;
+      refresh(session).catch((error) => {
+        if (active === session) message('Süre durumu doğrulanamadı: ' + error.message, true);
+      });
+    }, delay);
   }
 
   async function refresh(expectedSession = active) {
@@ -62,9 +83,12 @@
     const room = result.room;
     expectedSession.names = { A: room.host_name, B: room.guest_name || 'İkinci Oyuncu' };
     expectedSession.gameState = room.game_state;
+    expectedSession.clockState = room.clock_state;
     expectedSession.version = room.version;
-    window.allQueensChessOnline?.applyState(room.game_state, expectedSession.names);
+    if (Number.isFinite(result.serverNow)) expectedSession.serverTimeOffsetMs = result.serverNow - Date.now();
+    window.allQueensChessOnline?.applyState(room.game_state, expectedSession.names, room.clock_state);
     persist();
+    scheduleClockExpiry(expectedSession);
   }
 
   function persist() {
@@ -146,12 +170,14 @@
         B: room.guest_name || 'İkinci Oyuncu'
       },
       gameState: room.game_state,
+      clockState: room.clock_state,
+      serverTimeOffsetMs: Number.isFinite(result.serverNow) ? result.serverNow - Date.now() : 0,
       version: room.version
     };
     persist();
     window.allQueensChessOnline?.setSession({
       code: active.code, roomId: active.roomId, side: active.side,
-      names: active.names, gameState: active.gameState
+      names: active.names, gameState: active.gameState, clockState: active.clockState
     });
     $('onlineRoomCode').value = active.code;
     try {
@@ -170,7 +196,7 @@
     try {
       const config = readConfig();
       const result = action === 'create'
-        ? await call('create', { name: config.name }, config)
+        ? await call('create', { name: config.name, timeControlId: $('timeControlSelect').value }, config)
         : await call('join', { name: config.name, code: $('onlineRoomCode').value.trim().toUpperCase() }, config);
       await activate(result, config);
     } catch (error) {
@@ -194,8 +220,11 @@
       }, session);
       if (active !== session) return;
       session.gameState = result.room.game_state;
+      session.clockState = result.room.clock_state;
       session.version = result.room.version;
-      window.allQueensChessOnline?.applyState(session.gameState, session.names);
+      if (Number.isFinite(result.serverNow)) session.serverTimeOffsetMs = result.serverNow - Date.now();
+      window.allQueensChessOnline?.applyState(session.gameState, session.names, session.clockState);
+      scheduleClockExpiry(session);
     } catch (error) {
       if (active !== session) return;
       message(error instanceof Error ? error.message : 'Hamle gönderilemedi.', true);
@@ -226,6 +255,8 @@
   $('onlineLeaveBtn')?.addEventListener('click', () => {
     stopRealtime();
     active = null;
+    clearTimeout(clockExpiryTimer);
+    clockExpiryTimer = null;
     localStorage.removeItem(SESSION_KEY);
     window.allQueensChessOnline?.clearSession();
   });
@@ -246,10 +277,12 @@
       const result = await call('get', { roomId: saved.roomId, token: saved.token }, saved);
       active.names = { A: result.room.host_name, B: result.room.guest_name || 'İkinci Oyuncu' };
       active.gameState = result.room.game_state;
+      active.clockState = result.room.clock_state;
       active.version = result.room.version;
+      if (Number.isFinite(result.serverNow)) active.serverTimeOffsetMs = result.serverNow - Date.now();
       window.allQueensChessOnline?.setSession({
         code: active.code, roomId: active.roomId, side: active.side,
-        names: active.names, gameState: active.gameState
+        names: active.names, gameState: active.gameState, clockState: active.clockState
       });
       try {
         await connectRealtime();
