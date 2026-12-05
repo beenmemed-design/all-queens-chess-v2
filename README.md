@@ -53,3 +53,9 @@ npm run test:ui
 ## Katkı ve değişiklikler
 
 Değişiklikleri küçük ve gözden geçirilebilir tutun. Davranış değişikliklerinde ilgili Playwright testlerini güncelleyin veya yeni test ekleyin. Pull request açmadan önce yerel testleri çalıştırın; CI sonuçları başarılı olmalıdır.
+
+## Çevrim içi çok oyunculu oyun
+
+Çevrim içi oyun Supabase Realtime ve sunucu tarafında hamle doğrulayan Edge Function kullanır. İki oyuncu da oyun paneline aynı Supabase Project URL ve Publishable/anon key değerlerini girer; biri oda oluşturur, diğeri sekiz karakterli kodla katılır.
+
+Supabase proje kurulumu, migration, Edge Function dağıtımı, güvenlik anahtarları ve CORS origin ayarı için [Supabase kurulum rehberine](supabase/README.md) bakın. Gerçek çevrim içi bağlantı için Supabase projesinin ayrıca kurulup dağıtılması gerekir; proje anahtarları depoya eklenmez.
