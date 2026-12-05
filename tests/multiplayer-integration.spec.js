@@ -182,6 +182,14 @@ test('online client joins an existing room as the black player', async ({ page }
   expect(mock.calls.map((call) => call.action)).toEqual(['join', 'get']);
 });
 
+test('online client submits a legal move and renders the server response', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await createOnlineRoom(page);
+  await page.evaluate(() => window.__aqOnlineSubmitMove(10, 11));
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+  expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get', 'move']);
+});
+
 test('online move conflict fetches and applies the authoritative server state', async ({ page }) => {
   const mock = await installOnlineMock(page);
   await createOnlineRoom(page);
