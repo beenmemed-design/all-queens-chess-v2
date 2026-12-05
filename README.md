@@ -37,7 +37,7 @@ npm run test:ui
 - `supabase/functions/_shared/game-rules.mjs` — Edge Function tarafından kullanılan saf oyun kuralları.
 - `supabase/functions/_shared/clock-rules.mjs` — zaman seçenekleri, ek süre, sunucu saat hesabı ve süre dolumu.
 - `supabase/migrations/` — oda tablosu, RLS ve süre sonu temizliği.
-- `tests/game.spec.js` ve `tests/multiplayer.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel ve sunucu kuralı testleri.
+- `tests/game.spec.js`, `tests/multiplayer.spec.js` ve `tests/multiplayer-integration.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel, istemci/Edge Function entegrasyonu ve satranç saati regresyonları.
 - `.github/workflows/ci.yml` — otomatik test, güvenlik taraması ve CI kapısı.
 - `AGENTS.md` — ajanlar için genel çalışma kuralları.
 - `DEV.md` ve `AUDITOR.md` — geliştirme ve bağımsız denetim süreçleri.
