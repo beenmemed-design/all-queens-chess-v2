@@ -56,6 +56,12 @@ alter table public.multiplayer_rooms
     and (clock_state->>'incrementMs')::numeric >= 0
     and clock_state ? 'status'
     and clock_state->>'status' in ('waiting', 'running', 'finished')
+    and (
+      (clock_state->>'timeControlId' = '1+2' and (clock_state->>'initialMs')::numeric = 60000 and (clock_state->>'incrementMs')::numeric = 2000)
+      or (clock_state->>'timeControlId' = '3+5' and (clock_state->>'initialMs')::numeric = 180000 and (clock_state->>'incrementMs')::numeric = 5000)
+      or (clock_state->>'timeControlId' = '5+5' and (clock_state->>'initialMs')::numeric = 300000 and (clock_state->>'incrementMs')::numeric = 5000)
+      or (clock_state->>'timeControlId' = '10+5' and (clock_state->>'initialMs')::numeric = 600000 and (clock_state->>'incrementMs')::numeric = 5000)
+    )
     and clock_state ? 'runningSide'
     and clock_state ? 'turnStartedAt'
     and clock_state ? 'remainingMs'
