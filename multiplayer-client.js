@@ -75,12 +75,21 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
       realtime: { params: { eventsPerSecond: 5 } }
     });
     channel = client.channel('room:' + active.roomId);
+    channel.on('presence', { event: 'sync' }, () => {
+      const peers = Object.values(channel.presenceState()).flat();
+      const opponentOnline = peers.some((peer) => peer.side !== active.side);
+      if (opponentOnline) message('Rakip çevrim içi · Oda kodu: ' + active.code);
+      else message('Rakip bağlantısı bekleniyor · Oda kodu: ' + active.code);
+    });
     channel.on('broadcast', { event: 'room-updated' }, async () => {
       try { await refresh(); }
       catch (error) { message('Oda güncellenemedi: ' + error.message, true); }
     });
     channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') message('Canlı bağlantı kuruldu · Oda kodu: ' + active.code);
+      if (status === 'SUBSCRIBED') {
+        channel.track({ side: active.side, name: active.name, online_at: new Date().toISOString() });
+        message('Canlı bağlantı kuruldu · Oda kodu: ' + active.code);
+      }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         message('Canlı bağlantı kesildi. Yeniden bağlanmayı dene.', true);
       }
