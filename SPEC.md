@@ -33,6 +33,11 @@ All Queens Chess, 5×5 karelik tahtada iki tarafın vezir benzeri taşlarla oyna
 - Seçili başlangıç düzenindeki taş yuvaları kırmızı/siyah H sembollü helipad işaretleriyle gösterilir; taş başka kareye taşındıktan sonra da işaret başlangıç karesinde kalır.
 - Tahta görünümü seçenekleri: Mermer ve ahşap.
 - Koyu/açık arayüz tercihi ve ses açma/kapama.
+- Satranç saati seçenekleri: Yıldırım 1+2, Standart 3+5 (varsayılan), Rahat 5+5 ve Uzun 10+5. İlk değer dakika, ikinci değer her geçerli hamle sonrası eklenecek saniyedir.
+- Her oyuncunun bağımsız saati vardır; yalnızca sırası gelen oyuncunun saati azalır. Süresi sıfırlanan oyuncu kaybeder.
+- Yerel iki oyunculu ve yapay zekâ modlarında saat tarayıcıda saklanır ve sayfa yenilemesinden sonra devam eder.
+- Çevrim içi odada ev sahibi zaman kontrolünü seçer; ikinci oyuncu katılınca saat başlar. Süre ve hamleler sunucu tarafından birlikte doğrulanır; istemcinin yerel saati yetkili değildir.
+- Oyun süresi seçeneği bulunur; süresiz oyun modu yoktur.
 
 ## 5. Oyuncu işlevleri
 
@@ -63,6 +68,13 @@ Zorluk seviyelerinin gerçek oyun gücü henüz ölçülmüş ve doğrulanmış 
 10. Yapay zekâ yalnızca yasal hamle yapmalı; mümkünse anlık kazanmayı ve rakibin anlık kazanmasını engellemeyi doğru değerlendirmelidir.
 11. Oyun masaüstü ve dar mobil ekranlarda taşma veya kullanılamazlık oluşturmamalıdır.
 12. Klavye ile erişim ve ekran okuyucu etiketleri temel oyun etkileşimlerini desteklemelidir.
+13. Her iki oyuncunun ayrı saati görünmeli; yalnızca sırası gelen oyuncunun saati azalmalıdır.
+14. 1+2, 3+5, 5+5 ve 10+5 seçenekleri bulunmalı; yeni oyunda varsayılan 3+5 olmalıdır.
+15. Her geçerli hamleden sonra hamleyi yapan oyuncuya seçilen ek süre eklenmeli ve sıra rakibe geçmelidir.
+16. Süresi sıfırlanan oyuncu kaybetmeli; galibiyet, beraberlik ve süre bitişinde saatler durmalıdır.
+17. Yerel oyun saati kayıt/yükleme ve eski kayıt migration'ı ile korunmalıdır.
+18. Çevrim içi oyunda oda sahibi süreyi belirlemeli; saat ikinci oyuncu katılınca başlamalı ve sunucu saatine göre hesaplanmalıdır.
+19. Çevrim içi hamle ile saat güncellemesi aynı sürüm kontrollü sunucu işlemiyle kaydedilmelidir; istemci saati süre kararını değiştirememelidir.
 
 ## 8. Doğrulanması gereken teknik konular
 
