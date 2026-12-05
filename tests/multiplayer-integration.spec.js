@@ -29,7 +29,15 @@ function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
 async function installOnlineMock(page) {
   const { initialGameState, validatePlayerMove } = await import('../supabase/functions/_shared/game-rules.mjs');
-  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove };
+  const { createClockState, startClock, advanceClockForMove } = await import('../supabase/functions/_shared/clock-rules.mjs');
+  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove, createClockState, startClock, advanceClockForMove };
+  state.joinGuestForTest = () => {
+    if (!state.room) throw new Error('No mocked room to join.');
+    state.room.guest_name = 'Konuk';
+    state.room.clock_state = startClock(state.room.clock_state || createClockState(), 'A', Date.now());
+    state.room.version += 1;
+    return clone(state.room);
+  };
   await page.route('https://esm.sh/@supabase/supabase-js@2.89.0', (route) => route.fulfill({
     status: 200, contentType: 'application/javascript',
     headers: { 'access-control-allow-origin': '*' }, body: SUPABASE_MODULE
@@ -52,40 +60,54 @@ async function installOnlineMock(page) {
     if (request.action === 'create') {
       state.room = {
         id: 'room-test-1', room_code: 'ABCD2345', host_name: request.name, guest_name: null,
-        game_state: initialGameState(), version: 1, expires_at: '2099-01-01T00:00:00.000Z'
+        game_state: initialGameState(), clock_state: createClockState(request.timeControlId || '3+5'),
+        version: 1, expires_at: '2099-01-01T00:00:00.000Z'
       };
-      return json({ room: clone(state.room), side: 'A', playerToken: 'a'.repeat(43) });
+      return json({ room: clone(state.room), side: 'A', playerToken: 'a'.repeat(43), serverNow: Date.now() });
     }
     if (request.action === 'join') {
       if (!state.room || request.code !== state.room.room_code) return json({ error: 'ROOM_NOT_FOUND' }, 404);
       state.room.guest_name = request.name;
-      return json({ room: clone(state.room), side: 'B', playerToken: 'b'.repeat(43) });
+      state.room.clock_state = state.room.clock_state || createClockState();
+      state.room.clock_state = startClock(state.room.clock_state, 'A', Date.now());
+      state.room.version += 1;
+      return json({ room: clone(state.room), side: 'B', playerToken: 'b'.repeat(43), serverNow: Date.now() });
     }
     if (request.action === 'get') {
       if (!state.room) return json({ error: 'ROOM_NOT_FOUND' }, 404);
-      return json({ room: clone(state.room), side: 'A' });
+      if (!state.room.clock_state) {
+        state.room.clock_state = createClockState();
+        if (state.room.guest_name) state.room.clock_state = startClock(state.room.clock_state, state.room.game_state.turn, Date.now());
+      }
+      return json({ room: clone(state.room), side: request.token === 'b'.repeat(43) ? 'B' : 'A', serverNow: Date.now() });
     }
     if (request.action === 'move') {
       if (!state.room) return json({ error: 'ROOM_NOT_FOUND' }, 404);
+      const side = request.token === 'b'.repeat(43) ? 'B' : 'A';
       if (state.nextMoveError) {
         const error = state.nextMoveError;
         state.nextMoveError = null;
         if (error === 'MOVE_CONFLICT_REFRESH_REQUIRED') {
-          state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
+          state.room.game_state = validatePlayerMove(state.room.game_state, side, request.from, request.to);
+          const clockMove = advanceClockForMove(state.room.clock_state, side, Date.now(), false);
+          state.room.clock_state = clockMove.clockState;
           state.room.version += 1;
         }
         return json({ error }, 409);
       }
-      state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
+      const nextGameState = validatePlayerMove(state.room.game_state, side, request.from, request.to);
+      const clockMove = advanceClockForMove(state.room.clock_state, side, Date.now(), Boolean(nextGameState.winner || nextGameState.isDraw));
+      state.room.game_state = nextGameState;
+      state.room.clock_state = clockMove.clockState;
       state.room.version += 1;
-      return json({ room: clone(state.room), side: 'A' });
+      return json({ room: clone(state.room), side, serverNow: Date.now() });
     }
     return json({ error: 'UNKNOWN_ACTION' }, 400);
   });
   return state;
 }
 
-async function createOnlineRoom(page) {
+async function createOnlineRoom(page, mock, withGuest = false) {
   await page.goto('/');
   await page.locator('#onlineUrl').fill('https://example.supabase.co');
   await page.locator('#onlineAnonKey').fill('p'.repeat(40));
@@ -93,6 +115,14 @@ async function createOnlineRoom(page) {
   await page.locator('#onlineCreateBtn').click();
   await expect(page.locator('#onlineCodeDisplay')).toHaveText('ABCD2345');
   await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
+  if (withGuest) {
+    const room = mock.joinGuestForTest();
+    await page.evaluate((value) => {
+      window.allQueensChessOnline.applyState(value.game_state, {
+        A: value.host_name, B: value.guest_name
+      }, value.clock_state);
+    }, room);
+  }
 }
 
 class FakeSupabase {
@@ -174,11 +204,34 @@ test('online client creates a room and establishes a guarded realtime channel', 
   expect(await page.evaluate(() => window.__mockRealtimeChannels.length)).toBe(1);
 });
 
+test('host chooses a clock before room creation and the room locks that choice', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await page.goto('/');
+  await page.locator('#timeControlSelect').selectOption('5+5');
+  await page.locator('#onlineUrl').fill('https://example.supabase.co');
+  await page.locator('#onlineAnonKey').fill('p'.repeat(40));
+  await page.locator('#onlineName').fill('Mo');
+  await page.locator('#onlineCreateBtn').click();
+
+  await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
+  expect(mock.calls[0].timeControlId).toBe('5+5');
+  expect(mock.room.clock_state.timeControlId).toBe('5+5');
+  await expect(page.locator('#clockA')).toHaveText('05:00');
+  await expect(page.locator('#clockB')).toHaveText('05:00');
+  await expect(page.locator('#timeControlSelect')).toBeDisabled();
+  await expect(page.locator('#scoreA')).toBeHidden();
+  await expect(page.locator('#scoreB')).toBeHidden();
+  await expect(page.locator('#localScoreTools')).toBeHidden();
+});
+
 test('online client joins an existing room as the black player', async ({ page }) => {
   const mock = await installOnlineMock(page);
   mock.room = {
     id: 'room-test-1', room_code: 'ABCD2345', host_name: 'Ev Sahibi', guest_name: null,
     game_state: (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState(),
+    clock_state: (await import('../supabase/functions/_shared/clock-rules.mjs')).startClock(
+      (await import('../supabase/functions/_shared/clock-rules.mjs')).createClockState(), 'A', Date.now()
+    ),
     version: 1, expires_at: '2099-01-01T00:00:00.000Z'
   };
   await page.goto('/');
@@ -188,12 +241,16 @@ test('online client joins an existing room as the black player', async ({ page }
   await page.locator('#onlineRoomCode').fill('ABCD2345');
   await page.locator('#onlineJoinBtn').click();
   await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('B');
+  await expect(page.locator('#timeControlSelect')).toBeDisabled();
+  await expect(page.locator('#clockA')).toHaveText('03:00');
+  await expect(page.locator('#clockB')).toHaveText('03:00');
+  await expect(page.locator('#tagA')).toHaveText('Hamle Bekleniyor');
   expect(mock.calls.map((call) => call.action)).toEqual(['join', 'get']);
 });
 
 test('online client submits a legal move through board selection and renders the server response', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   await page.locator('#board .cell').nth(10).click();
   await expect(page.locator('#board .cell').nth(10)).toHaveClass(/selected/);
   await page.locator('#board .cell').nth(11).click();
@@ -221,6 +278,9 @@ test('a player cannot select or move while the other side owns the turn', async 
   mock.room = {
     id: 'room-test-1', room_code: 'ABCD2345', host_name: 'Ev Sahibi', guest_name: 'Konuk',
     game_state: (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState(),
+    clock_state: (await import('../supabase/functions/_shared/clock-rules.mjs')).startClock(
+      (await import('../supabase/functions/_shared/clock-rules.mjs')).createClockState(), 'A', Date.now()
+    ),
     version: 1, expires_at: '2099-01-01T00:00:00.000Z'
   };
   await page.addInitScript(({ key }) => {
@@ -238,7 +298,7 @@ test('a player cannot select or move while the other side owns the turn', async 
 
 test('online move conflict fetches and applies the authoritative server state', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   mock.nextMoveError = 'MOVE_CONFLICT_REFRESH_REQUIRED';
   await page.locator('#board .cell').nth(10).click();
   await page.locator('#board .cell').nth(11).click();
@@ -250,7 +310,7 @@ test('online move conflict fetches and applies the authoritative server state', 
 
 test('NOT_YOUR_TURN also triggers an authoritative refresh', async ({ page }) => {
   const mock = await installOnlineMock(page);
-  await createOnlineRoom(page);
+  await createOnlineRoom(page, mock, true);
   mock.nextMoveError = 'NOT_YOUR_TURN';
   await page.locator('#board .cell').nth(10).click();
   await page.locator('#board .cell').nth(11).click();
@@ -364,18 +424,95 @@ test('Edge Function joins a room and publishes the updated version', async () =>
   expect(db.broadcasts[0].message.payload.version).toBe(joined.room.version);
 });
 
+test('Edge Function defaults to 3+5, starts when the guest joins and adds increment after legal moves', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Ev Sahibi' })).json();
+  expect(created.room.clock_state.timeControlId).toBe('3+5');
+  expect(created.room.clock_state.status).toBe('waiting');
+  const prematureMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  });
+  expect(prematureMove.status).toBe(409);
+  expect((await prematureMove.json()).error).toBe('CLOCK_NOT_RUNNING_FOR_PLAYER');
+
+  const joined = await (await edgeRequest(handler, {
+    action: 'join', name: 'Konuk', code: created.room.room_code
+  })).json();
+  expect(joined.room.clock_state.status).toBe('running');
+  expect(joined.room.clock_state.runningSide).toBe('A');
+  expect(joined.room.clock_state.remainingMs.A).toBe(180000);
+
+  const illegalMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 10
+  });
+  expect(illegalMove.status).toBe(422);
+  expect(db.room.clock_state.remainingMs.A).toBe(180000);
+  expect(db.room.clock_state.runningSide).toBe('A');
+
+  now += 12000;
+  const moved = await (await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  })).json();
+  expect(moved.room.clock_state.runningSide).toBe('B');
+  expect(moved.room.clock_state.remainingMs.A).toBe(173000);
+  expect(moved.room.clock_state.remainingMs.B).toBe(180000);
+});
+
+test('Edge Function rejects unknown time controls and declares timeout using server time', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const invalid = await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: 'unlimited' });
+  expect(invalid.status).toBe(400);
+  expect((await invalid.json()).error).toBe('INVALID_TIME_CONTROL');
+
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: '1+2' })).json();
+  await edgeRequest(handler, { action: 'join', name: 'Konuk', code: created.room.room_code });
+  now += 60001;
+  const fetched = await (await edgeRequest(handler, {
+    action: 'get', roomId: created.room.id, token: created.playerToken
+  })).json();
+  expect(fetched.room.game_state.winner).toBe('B');
+  expect(fetched.room.game_state.winReason).toBe('timeout');
+  expect(fetched.room.clock_state.status).toBe('finished');
+  expect(fetched.room.clock_state.remainingMs.A).toBe(0);
+});
+
+test('Edge Function refuses a move submitted after the active player clock expires', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: '1+2' })).json();
+  await edgeRequest(handler, { action: 'join', name: 'Konuk', code: created.room.room_code });
+  now += 60001;
+  const lateMove = await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  });
+  expect(lateMove.status).toBe(200);
+  const result = await lateMove.json();
+  expect(result.room.game_state.winner).toBe('B');
+  expect(result.room.game_state.winReason).toBe('timeout');
+  expect(result.room.game_state.moves).toHaveLength(0);
+  expect(result.room.clock_state.status).toBe('finished');
+});
+
 test('Edge Function validates turn ownership and rejects optimistic version conflicts', async () => {
   const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
   const db = new FakeSupabase(), handler = createMultiplayerHandler({ db });
   const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo' })).json();
+  const joined = await (await edgeRequest(handler, {
+    action: 'join', name: 'Konuk', code: created.room.room_code
+  })).json();
   const validMove = await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
   });
   expect(validMove.status).toBe(200);
   expect((await validMove.json()).room.game_state.turn).toBe('B');
-  const joined = await (await edgeRequest(handler, {
-    action: 'join', roomId: created.room.id, name: 'Konuk', code: created.room.room_code
-  })).json();
   const wrongTurn = await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 15
   });

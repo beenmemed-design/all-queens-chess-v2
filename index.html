@@ -181,6 +181,77 @@
     }
     .player-sub strong { color: var(--muted); font-weight: 600; }
     .player.active .player-sub strong { color: var(--accent); }
+    .player-clock {
+      min-width: 72px;
+      padding: 6px 7px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font: 800 18px/1 var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .player.active .player-clock { border-color: var(--accent); }
+    .player-clock.low { color: #e05252; border-color: #e05252; }
+    .player-score {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      margin-top: 5px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .player-score[hidden], #localScoreTools[hidden] { display: none !important; }
+    .score-crown { font-size: 11px; line-height: 1; }
+    #cardA .score-crown { color: #c99b62; }
+    #cardB .score-crown { color: #9eafc2; }
+    .score-value {
+      color: var(--text);
+      font: 800 14px/1 var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .score-label {
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+    .score-tools {
+      max-width: 600px;
+      margin: -10px auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .07em;
+    }
+    .score-reset-btn {
+      border: 0;
+      padding: 4px 0 4px 8px;
+      background: transparent;
+      color: var(--muted);
+      font: 600 10px var(--font-sans);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .score-reset-btn:hover { color: var(--text); }
+    .clock-select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font: 600 13px var(--font-sans);
+    }
+    .clock-help { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 
     .board-wrap { max-width: 600px; margin: 0 auto; }
     .frame {
@@ -561,8 +632,7 @@
       }
       .main { padding-left: 16px; padding-right: 16px; }
       .card { padding: 12px; }
-      .players { gap: 8px; }
-      .player { gap: 8px; padding: 8px; }
+      .players { grid-template-columns: minmax(0, 1fr); gap: 8px; }
       .player-avatar { width: 30px; height: 30px; padding: 3px; }
       .player-name { font-size: 13px; }
       .player-sub {
@@ -574,6 +644,10 @@
       }
       .frame { grid-template-columns: 20px minmax(0, 1fr); gap: 4px; }
       .gridcell, .cell { min-width: 0; min-height: 0; }
+      .player { gap: 7px; padding: 8px; }
+      .player-clock { min-width: 62px; padding: 6px 5px; font-size: 15px; }
+      .player-name { font-size: 12px; }
+      .player-sub { font-size: 11px; gap: 3px; }
     }
     @media (prefers-reduced-motion: reduce) {
       .piece.pop, .piece.slide, .cell.win .piece { animation: none !important; }
@@ -627,15 +701,31 @@
           <div class="player-meta">
             <div class="player-name" id="nameA">Yakut Kırmızı</div>
             <div class="player-sub"><span>6 vezir</span> · <strong id="tagA">Sıra Sende</strong></div>
+            <div class="player-score" id="scoreA" aria-label="Yakut Kırmızı galibiyet sayısı">
+              <span class="score-crown" aria-hidden="true">♛</span>
+              <span class="score-value" id="scoreCountA">0</span>
+              <span class="score-label">GALİBİYET</span>
+            </div>
           </div>
+          <div class="player-clock" id="clockA" aria-label="Kırmızı oyuncunun kalan süresi">03:00</div>
         </div>
         <div class="player" id="cardB">
           <div class="player-avatar" id="avatarB"></div>
           <div class="player-meta">
             <div class="player-name" id="nameB">Oniks Siyah</div>
             <div class="player-sub"><span>6 vezir</span> · <strong id="tagB">Bekliyor</strong></div>
+            <div class="player-score" id="scoreB" aria-label="Oniks Siyah galibiyet sayısı">
+              <span class="score-crown" aria-hidden="true">♛</span>
+              <span class="score-value" id="scoreCountB">0</span>
+              <span class="score-label">GALİBİYET</span>
+            </div>
           </div>
+          <div class="player-clock" id="clockB" aria-label="Siyah oyuncunun kalan süresi">03:00</div>
         </div>
+      </div>
+      <div class="score-tools" id="localScoreTools">
+        <span id="scoreStorageNote">YEREL SERİ SKORU · BU TARAYICI</span>
+        <button class="score-reset-btn" id="scoreResetBtn" type="button">Skorları sıfırla</button>
       </div>
 
       <div class="board-wrap">
@@ -685,6 +775,15 @@
             <button type="button" data-side="B">2. Oyuncu (İkinci)</button>
           </div>
         </div>
+
+        <div class="label" style="margin-top:12px;">Oyun Süresi</div>
+        <select class="clock-select" id="timeControlSelect" aria-label="Oyun süresi">
+          <option value="1+2">Yıldırım · 1+2</option>
+          <option value="3+5" selected>Standart · 3+5</option>
+          <option value="5+5">Rahat · 5+5</option>
+          <option value="10+5">Uzun · 10+5</option>
+        </select>
+        <p class="clock-help">Her oyuncunun ayrı saati vardır. Hamle başına ek süre, geçerli hamle tamamlandığında eklenir.</p>
 
         <div class="two-col">
           <div>
@@ -761,6 +860,19 @@
     </div>
   </div>
 
+  <div class="overlay" id="scoreResetModal" role="dialog" aria-modal="true" aria-labelledby="scoreResetTitle">
+    <div class="modal" style="text-align:center;">
+      <h2 id="scoreResetTitle">Seri skorları sıfırlansın mı?</h2>
+      <p style="font-size:14px; color:var(--muted); line-height:1.55;">
+        Kırmızı ve siyah oyuncunun bu tarayıcıda kaydedilen galibiyetleri sıfırlanacak. Devam eden oyun etkilenmeyecek.
+      </p>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="btn" id="cancelScoreResetBtn" type="button">Vazgeç</button>
+        <button class="btn primary" id="confirmScoreResetBtn" type="button">Evet, sıfırla</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <div class="modal">
       <h2 id="rulesTitle">Oyun Kuralları</h2>
@@ -782,6 +894,7 @@
       'use strict';
       const N = 5;
       const STORAGE_KEY = 'all_queens_chess_v1';
+      const SCORE_STORAGE_KEY = 'all_queens_chess_scores_v1';
       const START_CLASSIC = ['BABAB', '.....', 'A...B', '.....', 'ABABA'];
       const START_CORNER  = ['B.B.B', '.B.B.', 'B...A', '.A.A.', 'A.A.A'];
       const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -803,11 +916,21 @@
       })();
 
       const $ = (id) => document.getElementById(id);
+      const TIME_CONTROLS = {
+        '1+2': { label: 'Yıldırım', initialMs: 60000, incrementMs: 2000 },
+        '3+5': { label: 'Standart', initialMs: 180000, incrementMs: 5000 },
+        '5+5': { label: 'Rahat', initialMs: 300000, incrementMs: 5000 },
+        '10+5': { label: 'Uzun', initialMs: 600000, incrementMs: 5000 }
+      };
+      const DEFAULT_TIME_CONTROL = '3+5';
       let uiDark = true, boardMat = 'marble', layoutMode = 'classic', gameMode = 'pvp', difficulty = 'medium', humanSide = 'A', soundOn = true;
+      let timeControlId = DEFAULT_TIME_CONTROL, clockState = null;
       let board = [], turn = 'A', selected = null, history = [], moves = [], lastMove = null, hintMove = null, popIdx = null;
       let pendingSlide = null;
-      let winner = null, winLines = [], isDraw = false, drawReason = null;
+      let winner = null, winReason = null, winLines = [], isDraw = false, drawReason = null;
       let storageWarning = '';
+      let seriesScore = { version: 1, wins: { A: 0, B: 0 }, activeGameId: null, lastCreditedGameId: null };
+      let seriesScoreWarning = '';
       let confirmReset = false, confirmResetTimer = null, pendingConfig = null, pendingTimer = null, aiTimer = null, modalTimer = null;
       let audioCtx = null, activeModalEl = null, rootFocusEl = null;
       const cells = [];
@@ -822,6 +945,156 @@
         const base = p === 'A' ? 'Yakut Kırmızı' : 'Oniks Siyah';
         return gameMode === 'ai' && p === aiSide() ? `Yapay Zekâ (${base})` : base;
       };
+      function createLocalClock(id = timeControlId, side = 'A', nowMs = Date.now(), running = true) {
+        const control = TIME_CONTROLS[id] || TIME_CONTROLS[DEFAULT_TIME_CONTROL];
+        return {
+          timeControlId: Object.hasOwn(TIME_CONTROLS, id) ? id : DEFAULT_TIME_CONTROL,
+          initialMs: control.initialMs,
+          incrementMs: control.incrementMs,
+          remainingMs: { A: control.initialMs, B: control.initialMs },
+          status: running ? 'running' : 'finished',
+          runningSide: running ? side : null,
+          turnStartedAt: running ? Math.trunc(nowMs) : null
+        };
+      }
+      function cloneClockState(value) {
+        return value ? { ...value, remainingMs: { ...value.remainingMs } } : null;
+      }
+      function createScoreGameId() {
+        return window.crypto?.randomUUID
+          ? window.crypto.randomUUID()
+          : `aqc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      }
+      function saveSeriesScore() {
+        try {
+          localStorage.setItem(SCORE_STORAGE_KEY, JSON.stringify(seriesScore));
+          seriesScoreWarning = '';
+          return true;
+        } catch {
+          seriesScoreWarning = 'Seri skoru bu tarayıcıya kaydedilemedi.';
+          return false;
+        }
+      }
+      function loadSeriesScore() {
+        try {
+          const raw = localStorage.getItem(SCORE_STORAGE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            const validWins = saved && saved.version === 1 && saved.wins &&
+              Number.isSafeInteger(saved.wins.A) && saved.wins.A >= 0 &&
+              Number.isSafeInteger(saved.wins.B) && saved.wins.B >= 0;
+            if (!validWins) throw new Error('Invalid saved score record.');
+            seriesScore = {
+              version: 1,
+              wins: { A: saved.wins.A, B: saved.wins.B },
+              activeGameId: typeof saved.activeGameId === 'string' && saved.activeGameId
+                ? saved.activeGameId : createScoreGameId(),
+              lastCreditedGameId: typeof saved.lastCreditedGameId === 'string'
+                ? saved.lastCreditedGameId : null
+            };
+          } else {
+            seriesScore.activeGameId = createScoreGameId();
+          }
+          saveSeriesScore();
+        } catch {
+          seriesScore = {
+            version: 1,
+            wins: { A: 0, B: 0 },
+            activeGameId: createScoreGameId(),
+            lastCreditedGameId: null
+          };
+          seriesScoreWarning = 'Kayıtlı seri skoru okunamadı; yeni skor kaydı başlatıldı.';
+        }
+      }
+      function startLocalScoreGame() {
+        seriesScore.activeGameId = createScoreGameId();
+        saveSeriesScore();
+      }
+      function recordLocalWin(side) {
+        if (onlineSession || !['A', 'B'].includes(side)) return;
+        const gameId = seriesScore.activeGameId || (seriesScore.activeGameId = createScoreGameId());
+        if (seriesScore.lastCreditedGameId === gameId) return;
+        if (seriesScore.wins[side] < Number.MAX_SAFE_INTEGER) seriesScore.wins[side] += 1;
+        seriesScore.lastCreditedGameId = gameId;
+        saveSeriesScore();
+      }
+      function resetSeriesScore() {
+        seriesScore.wins = { A: 0, B: 0 };
+        saveSeriesScore();
+      }
+      function clockRemainingMs(side, nowMs = Date.now(), source = clockState) {
+        if (!source || !['A', 'B'].includes(side)) return 0;
+        const stored = Number(source.remainingMs?.[side]);
+        if (!Number.isFinite(stored) || stored < 0) return 0;
+        if (source.status !== 'running' || source.runningSide !== side) return Math.max(0, stored);
+        const startedAt = Number(source.turnStartedAt);
+        if (!Number.isFinite(startedAt)) return 0;
+        return Math.max(0, stored - Math.max(0, nowMs - startedAt));
+      }
+      function clockSnapshotForUndo(nowMs = Date.now()) {
+        const snapshot = cloneClockState(clockState);
+        if (snapshot?.status === 'running' && snapshot.runningSide) {
+          snapshot.remainingMs[snapshot.runningSide] = clockRemainingMs(snapshot.runningSide, nowMs, snapshot);
+          snapshot.turnStartedAt = Math.trunc(nowMs);
+        }
+        return snapshot;
+      }
+      function stopLocalClock() {
+        if (!clockState) return;
+        clockState = { ...clockState, remainingMs: { ...clockState.remainingMs }, status: 'finished', runningSide: null, turnStartedAt: null };
+      }
+      function applyLocalClockMove(side, nowMs = Date.now()) {
+        if (!clockState || clockState.status !== 'running' || clockState.runningSide !== side) return false;
+        const remaining = clockRemainingMs(side, nowMs);
+        if (remaining <= 0) {
+          finishOnTime(side);
+          return false;
+        }
+        clockState.remainingMs[side] = remaining + clockState.incrementMs;
+        clockState.runningSide = other(side);
+        clockState.turnStartedAt = Math.trunc(nowMs);
+        return true;
+      }
+      function formatClock(ms) {
+        const seconds = Math.max(0, Math.ceil(ms / 1000));
+        return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+      }
+      function renderClock() {
+        if (!clockState) return;
+        const nowMs = Date.now() + (onlineSession?.serverTimeOffsetMs || 0);
+        for (const side of ['A', 'B']) {
+          const element = $('clock' + side);
+          if (!element) continue;
+          const remaining = clockRemainingMs(side, nowMs);
+          element.textContent = formatClock(remaining);
+          element.classList.toggle('low', remaining <= 10000);
+          element.parentElement?.classList.toggle('clock-active', clockState.status === 'running' && clockState.runningSide === side);
+          element.setAttribute('aria-label', `${side === 'A' ? 'Kırmızı' : 'Siyah'} oyuncunun kalan süresi ${formatClock(remaining)}`);
+        }
+      }
+      function finishOnTime(flagSide) {
+        if (onlineSession || !clockState || clockState.status !== 'running' || clockState.runningSide !== flagSide || winner || isDraw) return;
+        clockState.remainingMs[flagSide] = 0;
+        stopLocalClock();
+        winner = other(flagSide);
+        recordLocalWin(winner);
+        winReason = 'timeout';
+        winLines = [];
+        selected = null; hintMove = null;
+        clearTimeout(aiTimer); clearTimeout(modalTimer);
+        sound('win'); launchConfetti(); saveState(); render();
+        modalTimer = setTimeout(() => {
+          $('winTitle').textContent = `${pName(winner)} Süreyle Kazandı`;
+          $('winSub').textContent = `${pName(flagSide)} oyuncusunun süresi bitti. ${pName(winner)} süre nedeniyle kazandı.`;
+          $('winCoords').textContent = `${moves.length} hamle · Süre doldu`;
+          openModal($('victoryModal'), '#playAgainBtn');
+        }, 250);
+      }
+      function tickClock() {
+        if (!onlineSession && !winner && !isDraw && clockState?.status === 'running' &&
+            clockRemainingMs(clockState.runningSide) <= 0) finishOnTime(clockState.runningSide);
+        renderClock();
+      }
 
       const svgCache = {};
       function buildQueenSvg(mat, player) {
@@ -874,9 +1147,9 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            schemaVersion: 1,
-            uiDark, boardMat, layoutMode, gameMode, difficulty, humanSide, soundOn,
-            board, turn, history, moves, lastMove, winner, winLines, isDraw, drawReason
+            schemaVersion: 2,
+            uiDark, boardMat, layoutMode, gameMode, difficulty, humanSide, soundOn, timeControlId,
+            board, turn, history, moves, lastMove, winner, winReason, winLines, isDraw, drawReason, clockState
           }));
           storageWarning = '';
         } catch {
@@ -891,7 +1164,7 @@
           const d = JSON.parse(raw);
           if (!d || typeof d !== 'object') return false;
           const schemaVersion = d.schemaVersion === undefined ? 0 : d.schemaVersion;
-          if (schemaVersion !== 0 && schemaVersion !== 1) return false;
+          if (schemaVersion !== 0 && schemaVersion !== 1 && schemaVersion !== 2) return false;
           if (d.layoutMode !== 'classic' && d.layoutMode !== 'corner') return false;
           if (!Array.isArray(d.board) || d.board.length !== 25) return false;
           if (!d.board.every((c) => c === null || c === 'A' || c === 'B')) return false;
@@ -913,6 +1186,20 @@
               (l.p === 'A' || l.p === 'B')
             )
           );
+          const validClock = (clock, expectedSide, terminal) => {
+            if (!clock || typeof clock !== 'object' ||
+                !Object.hasOwn(TIME_CONTROLS, clock.timeControlId)) return false;
+            const control = TIME_CONTROLS[clock.timeControlId];
+            if (clock.initialMs !== control.initialMs || clock.incrementMs !== control.incrementMs ||
+                !Number.isFinite(clock.remainingMs?.A) || !Number.isFinite(clock.remainingMs?.B) ||
+                clock.remainingMs.A < 0 || clock.remainingMs.B < 0) return false;
+            if (clock.status === 'running') {
+              return !terminal && ['A', 'B'].includes(clock.runningSide) &&
+                clock.runningSide === expectedSide && Number.isFinite(clock.turnStartedAt);
+            }
+            return clock.status === 'finished' && terminal &&
+              clock.runningSide === null && clock.turnStartedAt === null;
+          };
           const validSnap = (h) => (
             h && typeof h === 'object' &&
             Array.isArray(h.board) && h.board.length === 25 &&
@@ -920,7 +1207,10 @@
             hasSixPerSide(h.board) &&
             (h.turn === 'A' || h.turn === 'B') &&
             Array.isArray(h.moves) && h.moves.every(validMove) &&
-            (h.lastMove === undefined || validLast(h.lastMove))
+            (h.lastMove === undefined || validLast(h.lastMove)) &&
+            (schemaVersion !== 2 ||
+              (validClock(h.clockState, h.turn, false) &&
+                h.clockState.timeControlId === d.timeControlId))
           );
           if (!Array.isArray(d.moves) || !d.moves.every(validMove)) return false;
           if (!Array.isArray(d.history) || !d.history.every(validSnap)) return false;
@@ -936,6 +1226,10 @@
           if (d.winner !== null && d.winner !== 'A' && d.winner !== 'B') return false;
           if (typeof d.isDraw !== 'boolean') return false;
           if (d.drawReason !== null && d.drawReason !== 'repetition' && d.drawReason !== 'stalemate') return false;
+          if (d.winReason !== undefined && d.winReason !== null && d.winReason !== 'timeout') return false;
+          if (schemaVersion === 2 &&
+              (!validClock(d.clockState, d.turn, Boolean(d.winner || d.isDraw)) ||
+                d.clockState.timeControlId !== d.timeControlId)) return false;
 
           const startRows = d.layoutMode === 'corner' ? START_CORNER : START_CLASSIC;
           const startBoard = startRows.join('').split('').map((cell) => cell === '.' ? null : cell);
@@ -954,7 +1248,7 @@
             if (!allMoves(replayBoard, 'A').length) return false;
           } else {
             if (!sameBoard(d.board, startBoard) || d.turn !== 'A' ||
-                d.lastMove !== null || d.winner !== null || d.winLines.length ||
+                d.lastMove !== null || (d.winner !== null && d.winReason !== 'timeout') || d.winLines.length ||
                 d.isDraw || d.drawReason !== null) return false;
           }
 
@@ -997,9 +1291,11 @@
             }
           }
 
+          const timeoutWinnerIsValid = d.winReason === 'timeout' &&
+            !replayWinner && !replayIsDraw && d.winner === other(replayTurn) && d.winLines.length === 0;
           if (!sameBoard(d.board, replayBoard) || d.turn !== replayTurn ||
               !sameLastMove(d.lastMove, replayLastMove) ||
-              d.winner !== replayWinner ||
+              (d.winReason === 'timeout' ? !timeoutWinnerIsValid : d.winner !== replayWinner) ||
               JSON.stringify(d.winLines) !== JSON.stringify(replayWinLines) ||
               d.isDraw !== replayIsDraw || d.drawReason !== replayDrawReason) return false;
           uiDark = typeof d.uiDark === 'boolean' ? d.uiDark : true;
@@ -1009,16 +1305,28 @@
           difficulty = ['easy', 'medium', 'hard'].includes(d.difficulty) ? d.difficulty : 'medium';
           humanSide = d.humanSide === 'B' ? 'B' : 'A';
           soundOn = typeof d.soundOn === 'boolean' ? d.soundOn : true;
+          timeControlId = Object.hasOwn(TIME_CONTROLS, d.timeControlId) ? d.timeControlId : DEFAULT_TIME_CONTROL;
           board = d.board;
           turn = d.turn;
-          history = d.history;
+          history = schemaVersion === 2
+            ? d.history
+            : d.history.map((snapshot) => ({
+                ...snapshot,
+                clockState: createLocalClock(timeControlId, snapshot.turn, Date.now())
+              }));
           moves = d.moves;
           lastMove = d.lastMove ?? null;
           winner = d.winner === 'A' || d.winner === 'B' ? d.winner : null;
+          winReason = d.winReason === 'timeout' ? 'timeout' : null;
           winLines = d.winLines;
           isDraw = Boolean(d.isDraw);
           drawReason = d.drawReason === 'repetition' || d.drawReason === 'stalemate' ? d.drawReason : null;
-          if (schemaVersion === 0) saveState();
+          clockState = schemaVersion === 2
+            ? cloneClockState(d.clockState)
+            : createLocalClock(timeControlId, turn, Date.now(), !winner && !isDraw);
+          if (winner || isDraw) stopLocalClock();
+          if (!winner && !isDraw && (clockState.status !== 'running' || clockState.runningSide !== turn)) return false;
+          if (schemaVersion < 2) saveState();
           return true;
         } catch {
           return false;
@@ -1188,6 +1496,19 @@
       }
 
       if (window.__AQC_TEST_HOOKS__) {
+        window.__AQC_TEST_CLOCK__ = {
+          getState: () => cloneClockState(clockState),
+          setState(value) {
+            clockState = cloneClockState(value);
+            if (value && Object.hasOwn(TIME_CONTROLS, value.timeControlId)) {
+              timeControlId = value.timeControlId;
+              $('timeControlSelect').value = timeControlId;
+            }
+            saveState();
+            renderClock();
+          },
+          tick: () => tickClock()
+        };
         window.__AQC_TEST_AI__ = {
           legalMoves: allMoves,
           hasWin,
@@ -1361,6 +1682,7 @@
         if (cfg.gameMode) gameMode = cfg.gameMode;
         if (cfg.humanSide) humanSide = cfg.humanSide;
         if (cfg.layoutMode) layoutMode = cfg.layoutMode;
+        if (cfg.timeControlId && Object.hasOwn(TIME_CONTROLS, cfg.timeControlId)) timeControlId = cfg.timeControlId;
         setPendingConfig(null);
         newGame();
       }
@@ -1431,7 +1753,9 @@
         board = [];
         for (const row of rows) for (const ch of row) board.push(ch === '.' ? null : ch);
         turn = 'A'; selected = null; history = []; moves = []; lastMove = null;
-        hintMove = null; popIdx = null; pendingSlide = null; winner = null; winLines = []; isDraw = false; drawReason = null;
+        hintMove = null; popIdx = null; pendingSlide = null; winner = null; winReason = null; winLines = []; isDraw = false; drawReason = null;
+        clockState = createLocalClock(timeControlId, turn);
+        startLocalScoreGame();
         closeModals();
         saveState();
         render();
@@ -1449,7 +1773,14 @@
           return;
         }
         const p = board[from];
-        history.push({ board: board.slice(), turn, lastMove, moves: moves.slice() });
+        const moveAt = Date.now();
+        if (clockState?.status === 'running' && clockRemainingMs(p, moveAt) <= 0) {
+          finishOnTime(p);
+          return;
+        }
+        const clockSnapshot = clockSnapshotForUndo(moveAt);
+        if (!applyLocalClockMove(p, moveAt)) return;
+        history.push({ board: board.slice(), turn, lastMove, moves: moves.slice(), clockState: clockSnapshot });
         board[to] = p; board[from] = null;
         pendingSlide = { from, to };
         moves.push({ n: moves.length + 1, p, from, to });
@@ -1458,7 +1789,7 @@
 
         const lines = findWinLines(board, p);
         if (lines.length) {
-          winner = p; winLines = lines; sound('win'); launchConfetti(); saveState(); render();
+          winner = p; winReason = null; winLines = lines; stopLocalClock(); recordLocalWin(p); sound('win'); launchConfetti(); saveState(); render();
           const summary = lines.length > 1
             ? `${moves.length} hamle · ${lines.length} kazanma çizgisi`
             : `${moves.length} hamle · ${lines[0].map(coord).join(' · ')}`;
@@ -1473,7 +1804,7 @@
 
         const next = other(p);
         if (!allMoves(board, next).length) {
-          turn = next; isDraw = true; drawReason = 'stalemate'; sound('draw'); saveState(); render();
+          turn = next; isDraw = true; drawReason = 'stalemate'; stopLocalClock(); sound('draw'); saveState(); render();
           modalTimer = setTimeout(() => {
             $('winTitle').textContent = 'Oyun Berabere';
             $('winSub').textContent = 'Sırası gelen oyuncunun oynayabileceği hiçbir hamle kalmadı.';
@@ -1487,7 +1818,7 @@
         let reps = 1;
         for (const snap of history) if (posKey(snap.board, snap.turn) === nextKey) reps++;
         if (reps >= 3) {
-          turn = next; isDraw = true; drawReason = 'repetition'; sound('draw'); saveState(); render();
+          turn = next; isDraw = true; drawReason = 'repetition'; stopLocalClock(); sound('draw'); saveState(); render();
           modalTimer = setTimeout(() => {
             $('winTitle').textContent = 'Oyun Berabere';
             $('winSub').textContent = 'Aynı tahta konumu 3 kez tekrarlandığı için oyun berabere sonuçlandı.';
@@ -1524,12 +1855,16 @@
         $('sideSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.side === humanSide));
         $('matSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.mat === boardMat));
         $('layoutSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.layout === layoutMode));
+        $('timeControlSelect').value = pendingConfig?.timeControlId || timeControlId;
+        $('timeControlSelect').disabled = Boolean(onlineSession);
         $('pendingBox').style.display = pendingConfig ? 'block' : 'none';
         if (pendingConfig) {
           const label = pendingConfig.gameMode
             ? 'Oyun modu'
             : pendingConfig.humanSide
             ? 'Oyuncu sırası'
+            : pendingConfig.timeControlId
+            ? 'Oyun süresi'
             : 'Başlangıç düzeni';
           $('pendingText').textContent = `Devam eden oyun sıfırlanıp ${label.toLowerCase()} değiştirilsin mi?`;
         }
@@ -1609,22 +1944,46 @@
         $('avatarB').innerHTML = queenSvg('B');
         $('nameA').textContent = onlineSession?.names?.A || pName('A');
         $('nameB').textContent = onlineSession?.names?.B || pName('B');
-        $('cardA').classList.toggle('active', (!over && turn === 'A') || winner === 'A');
-        $('cardB').classList.toggle('active', (!over && turn === 'B') || winner === 'B');
-        $('tagA').textContent = winner === 'A' ? 'Kazandı' : isDraw ? 'Berabere' : turn === 'A' ? (aiBusy && aiSide() === 'A' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
-        $('tagB').textContent = winner === 'B' ? 'Kazandı' : isDraw ? 'Berabere' : turn === 'B' ? (aiBusy && aiSide() === 'B' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
+        const localScoresVisible = !onlineSession;
+        $('localScoreTools').hidden = !localScoresVisible;
+        for (const side of ['A', 'B']) {
+          $('score' + side).hidden = !localScoresVisible;
+          $('scoreCount' + side).textContent = seriesScore.wins[side].toLocaleString('tr-TR');
+          $('score' + side).setAttribute('aria-label',
+            `${side === 'A' ? 'Yakut Kırmızı' : 'Oniks Siyah'} ${seriesScore.wins[side]} galibiyet`);
+        }
+        if (seriesScoreWarning && localScoresVisible) $('scoreStorageNote').textContent = seriesScoreWarning;
+        const clockWaiting = Boolean(onlineSession && clockState?.status === 'waiting');
+        $('cardA').classList.toggle('active', (!over && !clockWaiting && turn === 'A') || winner === 'A');
+        $('cardB').classList.toggle('active', (!over && !clockWaiting && turn === 'B') || winner === 'B');
+        const sideLabel = (side) => {
+          if (winner === side) return 'Kazandı';
+          if (isDraw) return 'Berabere';
+          if (clockWaiting) return side === 'A' ? 'Rakip bekleniyor' : 'Hazır';
+          if (turn !== side) return 'Bekliyor';
+          if (onlineSession) return onlineSession.side === side ? 'Sıra Sende' : 'Hamle Bekleniyor';
+          return aiBusy && aiSide() === side ? 'Düşünüyor' : 'Sıra Sende';
+        };
+        $('tagA').textContent = sideLabel('A');
+        $('tagB').textContent = sideLabel('B');
 
         $('statusBox').className = 'status-box' + (over ? ' over' : '');
         $('moveCount').textContent = `${moves.length} hamle`;
+        renderClock();
         $('statusMain').setAttribute('aria-live', aiBusy ? 'off' : 'polite');
-        $('statusMain').textContent = winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
+        $('statusMain').textContent = clockWaiting
+          ? 'İkinci oyuncu bekleniyor'
+          : winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
         const winDetail = winLines.length > 1
           ? `${winLines.length} kazanma çizgisi tamamlandı.`
           : winLines.length === 1
           ? `4 vezir aynı çizgide (${winLines[0].map(coord).join(' · ')})`
           : '';
-        $('statusNote').textContent = winner
-          ? winDetail
+        const statusPlayerName = onlineSession?.names?.[turn] || pName(turn);
+        $('statusNote').textContent = clockWaiting
+          ? 'Süre, ikinci oyuncu katılıp oyun başladığında işleyecek.'
+          : winner
+          ? (winReason === 'timeout' ? `${statusPlayerName} oyuncusunun süresi doldu.` : winDetail)
           : isDraw ? (drawReason === 'repetition' ? 'Aynı tahta konumu 3 kez tekrarlandı.' : `${pName(turn)} için geçerli hamle kalmadı.`)
           : hintMove ? `Önerilen hamle: ${coord(hintMove.from)} → ${coord(hintMove.to)}`
           : lastMove ? `Son hamle: ${coord(lastMove.from)} → ${coord(lastMove.to)}`
@@ -1661,7 +2020,14 @@
         const snap = history[targetIdx];
         history = history.slice(0, targetIdx);
         board = snap.board; turn = snap.turn; lastMove = snap.lastMove; moves = snap.moves;
-        selected = null; hintMove = null; winner = null; winLines = []; isDraw = false; drawReason = null;
+        clockState = snap.clockState ? cloneClockState(snap.clockState) : createLocalClock(timeControlId, snap.turn);
+        if (clockState.status === 'running') {
+          clockState.runningSide = snap.turn;
+          clockState.turnStartedAt = Date.now();
+        } else {
+          clockState = createLocalClock(timeControlId, snap.turn);
+        }
+        selected = null; hintMove = null; winner = null; winReason = null; winLines = []; isDraw = false; drawReason = null;
         closeModals();
         sound('undo'); saveState(); render();
         scheduleAiTurn();
@@ -1688,6 +2054,19 @@
         newGame();
       });
       $('inspectBtn').addEventListener('click', closeModals);
+      $('scoreResetBtn').addEventListener('click', () => {
+        if (!onlineSession) openModal($('scoreResetModal'), '#cancelScoreResetBtn');
+      });
+      $('cancelScoreResetBtn').addEventListener('click', closeModals);
+      $('confirmScoreResetBtn').addEventListener('click', () => {
+        if (onlineSession) { closeModals(); return; }
+        resetSeriesScore();
+        closeModals();
+        render();
+      });
+      $('scoreResetModal').addEventListener('click', (e) => {
+        if (e.target === $('scoreResetModal')) closeModals();
+      });
       $('rulesBtn').addEventListener('click', () => openModal($('rulesModal'), '#closeRulesBtn'));
       $('closeRulesBtn').addEventListener('click', closeModals);
       $('rulesModal').addEventListener('click', (e) => { if (e.target === $('rulesModal')) closeModals(); });
@@ -1740,6 +2119,15 @@
         requestConfigChange({ layoutMode: b.dataset.layout });
       });
 
+      $('timeControlSelect').addEventListener('change', (e) => {
+        const id = e.target.value;
+        if (!Object.hasOwn(TIME_CONTROLS, id) || id === timeControlId) {
+          e.target.value = timeControlId;
+          return;
+        }
+        requestConfigChange({ timeControlId: id });
+      });
+
       $('pendingOkBtn').addEventListener('click', () => {
         if (pendingConfig) applyConfigAndRestart(pendingConfig);
       });
@@ -1760,7 +2148,7 @@
       function onlineMoveError(message) {
         setOnlineMessage(message, true);
       }
-      function applyOnlineRoomState(remoteState, side, names) {
+      function applyOnlineRoomState(remoteState, side, names, remoteClockState) {
         if (!remoteState || !Array.isArray(remoteState.board) || remoteState.board.length !== 25 ||
             !['A', 'B'].includes(remoteState.turn)) throw new Error('Sunucudan geçersiz oyun durumu geldi.');
         const wasFinished = Boolean(winner || isDraw);
@@ -1772,6 +2160,9 @@
           moves = Array.isArray(remoteState.moves) ? remoteState.moves : [];
           lastMove = remoteState.lastMove || null;
           winner = remoteState.winner || null;
+          winReason = remoteState.winReason === 'timeout' ? 'timeout' : null;
+          clockState = remoteClockState ? cloneClockState(remoteClockState) : createLocalClock(timeControlId, turn, Date.now(), false);
+          timeControlId = Object.hasOwn(TIME_CONTROLS, clockState.timeControlId) ? clockState.timeControlId : DEFAULT_TIME_CONTROL;
           winLines = Array.isArray(remoteState.winLines) ? remoteState.winLines : [];
           isDraw = Boolean(remoteState.isDraw);
           drawReason = remoteState.drawReason || null;
@@ -1784,11 +2175,15 @@
 
           if (winner) {
             const winnerName = onlineSession?.names?.[winner] || names?.[winner] || pName(winner);
-            $('winTitle').textContent = `${winnerName} Kazandı`;
-            $('winSub').textContent = onlineSession
-              ? `${winnerName}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı. Yeni bir yerel oyun için sonuç penceresini kapatıp bağlantıyı kes.`
+            const flaggedPlayerName = onlineSession?.names?.[remoteState.turn] || names?.[remoteState.turn] || pName(remoteState.turn);
+            const winDescription = winReason === 'timeout'
+              ? `${flaggedPlayerName} oyuncusunun süresi bitti. ${winnerName} süre nedeniyle kazandı.`
               : `${winnerName}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
-            $('winCoords').textContent = winLines.length
+            $('winTitle').textContent = winReason === 'timeout' ? `${winnerName} Süreyle Kazandı` : `${winnerName} Kazandı`;
+            $('winSub').textContent = onlineSession ? winDescription + ' Yeni bir yerel oyun için sonuç penceresini kapatıp bağlantıyı kes.' : winDescription;
+            $('winCoords').textContent = winReason === 'timeout'
+              ? `${moves.length} hamle · Süre doldu`
+              : winLines.length
               ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
               : `${moves.length} hamle`;
             if (!wasFinished) {
@@ -1817,7 +2212,9 @@
           onlineSession = session;
           $('playAgainBtn').hidden = true;
           gameMode = 'pvp';
-          applyOnlineRoomState(session.gameState, session.side, session.names);
+          applyOnlineRoomState(session.gameState, session.side, session.names, session.clockState);
+          $('timeControlSelect').value = timeControlId;
+          $('timeControlSelect').disabled = true;
           $('onlineCodeDisplay').textContent = session.code;
           $('onlineCodeDisplay').hidden = false;
           $('onlineCopyBtn').hidden = false;
@@ -1828,10 +2225,12 @@
             ? 'Oda hazır. Kodu arkadaşına gönder; ikinci oyuncu katılınca başlayabilirsiniz.'
             : 'Odaya katıldın. Kırmızı oyuncunun hamlesi bekleniyor.');
         },
-        applyState(state, names) {
+        applyState(state, names, remoteClockState) {
           if (!onlineSession) return;
           onlineSession.names = names || onlineSession.names;
-          applyOnlineRoomState(state, onlineSession.side, onlineSession.names);
+          onlineSession.gameState = state;
+          if (remoteClockState) onlineSession.clockState = remoteClockState;
+          applyOnlineRoomState(state, onlineSession.side, onlineSession.names, onlineSession.clockState);
         },
         clearSession() {
           onlineSession = null;
@@ -1842,6 +2241,7 @@
           $('onlineCreateBtn').disabled = false;
           $('onlineJoinBtn').disabled = false;
           $('playAgainBtn').hidden = false;
+          $('timeControlSelect').disabled = false;
           newGame();
           setOnlineMessage('Çevrim içi oturum kapatıldı. Yerel oyun modundasın.');
         },
@@ -1850,14 +2250,20 @@
         get turn() { return turn; }
       };
 
+      loadSeriesScore();
       buildBoard();
+      window.setInterval(tickClock, 200);
       if (loadState()) {
         render();
         if (winner || isDraw) {
           if (winner) {
-            $('winTitle').textContent = `${pName(winner)} Kazandı`;
-            $('winSub').textContent = `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
-            $('winCoords').textContent = winLines.length
+            $('winTitle').textContent = winReason === 'timeout' ? `${pName(winner)} Süreyle Kazandı` : `${pName(winner)} Kazandı`;
+            $('winSub').textContent = winReason === 'timeout'
+              ? `${pName(turn)} oyuncusunun süresi bitti. ${pName(winner)} süre nedeniyle kazandı.`
+              : `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            $('winCoords').textContent = winReason === 'timeout'
+              ? `${moves.length} hamle · Süre doldu`
+              : winLines.length
               ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
               : '';
           } else {

@@ -9,6 +9,10 @@
 
 Oyunu yerel olarak denemek için Node.js veya ayrıca bir kurulum gerekmez. Google Fonts bağlantısı kullanılamadığında tarayıcı yedek yazı tipleriyle devam eder. **Çevrim içi oyun** ise yalnızca `index.html` dosyasıyla `file://` üzerinden çalışmaz: depo dosyalarının tamamını bir HTTP/HTTPS sunucusuyla açmak, Supabase projesini kurmak ve panelde Project URL ile publishable/anon key girmek gerekir.
 
+## Seri skoru
+
+Yerel iki oyunculu ve yapay zekâ maçlarında kazanan rengin galibiyet sayısı bir artar. Beraberlik puan kazandırmaz. Skorlar bu tarayıcıda ayrı bir yerel kayıt olarak saklanır; yeni oyun başlatmak veya sayfayı kapatmak skorları silmez. Skorları sıfırlamak için oyuncu kartlarının altındaki **Skorları sıfırla** işlemi ve onay penceresi kullanılır. Çevrim içi odalarda ortak skor henüz desteklenmediği için yerel seri skorları gösterilmez.
+
 ## Geliştirme ve test
 
 Testleri çalıştırmak için Node.js 22 ve npm gerekir.
@@ -35,8 +39,9 @@ npm run test:ui
 - `multiplayer-client.js` — Supabase Realtime istemcisi, oda oturumu ve yeniden bağlanma.
 - `supabase/functions/multiplayer/index.ts` — oda ve hamle API'si; oyuncu token'ı ve sunucu tarafı hamle doğrulaması.
 - `supabase/functions/_shared/game-rules.mjs` — Edge Function tarafından kullanılan saf oyun kuralları.
+- `supabase/functions/_shared/clock-rules.mjs` — zaman seçenekleri, ek süre, sunucu saat hesabı ve süre dolumu.
 - `supabase/migrations/` — oda tablosu, RLS ve süre sonu temizliği.
-- `tests/game.spec.js` ve `tests/multiplayer.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel ve sunucu kuralı testleri.
+- `tests/game.spec.js`, `tests/multiplayer.spec.js` ve `tests/multiplayer-integration.spec.js` — Playwright tabanlı yerel oyun, çevrim içi panel, istemci/Edge Function entegrasyonu ve satranç saati regresyonları.
 - `.github/workflows/ci.yml` — otomatik test, güvenlik taraması ve CI kapısı.
 - `AGENTS.md` — ajanlar için genel çalışma kuralları.
 - `DEV.md` ve `AUDITOR.md` — geliştirme ve bağımsız denetim süreçleri.

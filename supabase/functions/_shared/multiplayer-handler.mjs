@@ -1,4 +1,12 @@
 import { initialGameState, validatePlayerMove } from './game-rules.mjs';
+import {
+  DEFAULT_TIME_CONTROL_ID,
+  advanceClockForMove,
+  createClockState,
+  expireClock,
+  getTimeControl,
+  startClock
+} from './clock-rules.mjs';
 
 const encoder = new TextEncoder();
 
@@ -75,8 +83,37 @@ async function authenticate(room, token) {
   return null;
 }
 
-export function createMultiplayerHandler({ db, allowedOrigin = 'http://localhost:4173,http://127.0.0.1:4173' } = {}) {
+function timedOutGameState(gameState, winner) {
+  return {
+    ...gameState,
+    winner,
+    winLines: [],
+    isDraw: false,
+    drawReason: null,
+    winReason: 'timeout'
+  };
+}
+
+function publicRoom(room) {
+  return {
+    id: room.id,
+    room_code: room.room_code,
+    host_name: room.host_name,
+    guest_name: room.guest_name,
+    game_state: room.game_state,
+    clock_state: room.clock_state,
+    version: room.version,
+    expires_at: room.expires_at
+  };
+}
+
+export function createMultiplayerHandler({
+  db,
+  allowedOrigin = 'http://localhost:4173,http://127.0.0.1:4173',
+  now = () => Date.now()
+} = {}) {
   if (!db) throw new TypeError('A Supabase-compatible database client is required.');
+  if (typeof now !== 'function') throw new TypeError('now must be a function.');
 
   return async function handleMultiplayer(request) {
     if (request.method === 'OPTIONS') {
@@ -95,18 +132,23 @@ export function createMultiplayerHandler({ db, allowedOrigin = 'http://localhost
     try {
       if (action === 'create') {
         if (!validName(body.name)) return fail(request, 'INVALID_NAME', 400, allowedOrigin);
+        const timeControlId = body.timeControlId ?? DEFAULT_TIME_CONTROL_ID;
+        if (!getTimeControl(timeControlId)) return fail(request, 'INVALID_TIME_CONTROL', 400, allowedOrigin);
+
         const token = randomToken();
         const tokenHash = await digest(token);
+        const clockState = createClockState(timeControlId);
         for (let attempt = 0; attempt < 4; attempt++) {
           const code = roomCode();
           const { data, error } = await db.from('multiplayer_rooms').insert({
             room_code: code,
             host_name: body.name.trim(),
             host_token_hash: tokenHash,
-            game_state: initialGameState()
-          }).select('id, room_code, host_name, game_state, version, expires_at').single();
+            game_state: initialGameState(),
+            clock_state: clockState
+          }).select('id, room_code, host_name, game_state, clock_state, version, expires_at').single();
           if (!error && data) {
-            return json(request, { room: data, side: 'A', playerToken: token }, 200, allowedOrigin);
+            return json(request, { room: data, side: 'A', playerToken: token, serverNow: now() }, 200, allowedOrigin);
           }
           if (error?.code !== '23505') throw error;
         }
@@ -118,42 +160,102 @@ export function createMultiplayerHandler({ db, allowedOrigin = 'http://localhost
         const token = randomToken();
         const tokenHash = await digest(token);
         const { data: room, error: lookupError } = await db.from('multiplayer_rooms')
-          .select('id, room_code, host_name, game_state, version, expires_at, guest_token_hash')
-          .eq('room_code', body.code.toUpperCase()).gt('expires_at', new Date().toISOString()).maybeSingle();
+          .select('id, room_code, host_name, game_state, clock_state, version, expires_at, guest_token_hash')
+          .eq('room_code', body.code.toUpperCase()).gt('expires_at', new Date(now()).toISOString()).maybeSingle();
         if (lookupError) throw lookupError;
         if (!room) return fail(request, 'ROOM_NOT_FOUND', 404, allowedOrigin);
         if (room.guest_token_hash) return fail(request, 'ROOM_FULL', 409, allowedOrigin);
+        if (!room.clock_state || room.clock_state.status !== 'waiting') {
+          return fail(request, 'ROOM_NOT_READY_FOR_JOIN', 409, allowedOrigin);
+        }
+        const startedAt = now();
+        const clockState = startClock(room.clock_state, 'A', startedAt);
         const { data, error } = await db.from('multiplayer_rooms')
-          .update({ guest_name: body.name.trim(), guest_token_hash: tokenHash, updated_at: new Date().toISOString() })
-          .eq('id', room.id).is('guest_token_hash', null)
-          .select('id, room_code, host_name, guest_name, game_state, version, expires_at').maybeSingle();
+          .update({
+            guest_name: body.name.trim(),
+            guest_token_hash: tokenHash,
+            clock_state: clockState,
+            version: room.version + 1,
+            updated_at: new Date(startedAt).toISOString()
+          })
+          .eq('id', room.id).eq('version', room.version).is('guest_token_hash', null)
+          .select('id, room_code, host_name, guest_name, game_state, clock_state, version, expires_at').maybeSingle();
         if (error) throw error;
         if (!data) return fail(request, 'ROOM_FULL', 409, allowedOrigin);
         await publishRoomUpdate(db, data.id, data.version);
-        return json(request, { room: data, side: 'B', playerToken: token }, 200, allowedOrigin);
+        return json(request, { room: data, side: 'B', playerToken: token, serverNow: startedAt }, 200, allowedOrigin);
       }
 
       if (action === 'get' || action === 'move') {
-        if (typeof body.roomId !== 'string' || typeof body.token !== 'string') return fail(request, 'INVALID_SESSION', 400, allowedOrigin);
-        const { data: room, error } = await db.from('multiplayer_rooms').select('*')
-          .eq('id', body.roomId).gt('expires_at', new Date().toISOString()).maybeSingle();
+        if (typeof body.roomId !== 'string' || typeof body.token !== 'string') {
+          return fail(request, 'INVALID_SESSION', 400, allowedOrigin);
+        }
+        const { data: foundRoom, error } = await db.from('multiplayer_rooms').select('*')
+          .eq('id', body.roomId).gt('expires_at', new Date(now()).toISOString()).maybeSingle();
         if (error) throw error;
-        if (!room) return fail(request, 'ROOM_NOT_FOUND', 404, allowedOrigin);
-        const side = await authenticate(room, body.token);
+        if (!foundRoom) return fail(request, 'ROOM_NOT_FOUND', 404, allowedOrigin);
+        const side = await authenticate(foundRoom, body.token);
         if (!side) return fail(request, 'UNAUTHORIZED', 401, allowedOrigin);
 
+        let room = foundRoom;
         if (action === 'get') {
-          return json(request, { room: {
-            id: room.id, room_code: room.room_code, host_name: room.host_name,
-            guest_name: room.guest_name, game_state: room.game_state,
-            version: room.version, expires_at: room.expires_at
-          }, side }, 200, allowedOrigin);
+          const checkedAt = now();
+          const expired = expireClock(room.clock_state, checkedAt);
+          if (expired) {
+            const { data: timedOut, error: timeoutError } = await db.from('multiplayer_rooms')
+              .update({
+                game_state: timedOutGameState(room.game_state, expired.winner),
+                clock_state: expired.clockState,
+                version: room.version + 1,
+                updated_at: new Date(checkedAt).toISOString()
+              })
+              .eq('id', room.id).eq('version', room.version)
+              .select('*').maybeSingle();
+            if (timeoutError) throw timeoutError;
+            if (timedOut) {
+              room = timedOut;
+              await publishRoomUpdate(db, room.id, room.version);
+            } else {
+              const { data: latest, error: latestError } = await db.from('multiplayer_rooms')
+                .select('*').eq('id', room.id).gt('expires_at', new Date(checkedAt).toISOString()).maybeSingle();
+              if (latestError) throw latestError;
+              if (latest) room = latest;
+            }
+          }
+          return json(request, { room: publicRoom(room), side, serverNow: now() }, 200, allowedOrigin);
         }
 
         if (typeof body.from !== 'number' || !Number.isSafeInteger(body.from) ||
             typeof body.to !== 'number' || !Number.isSafeInteger(body.to)) {
           return fail(request, 'INVALID_MOVE', 400, allowedOrigin);
         }
+        if (room.game_state.winner || room.game_state.isDraw) {
+          return fail(request, 'GAME_ALREADY_FINISHED', 409, allowedOrigin);
+        }
+        if (room.game_state.turn !== side) return fail(request, 'NOT_YOUR_TURN', 422, allowedOrigin);
+        if (!room.clock_state || room.clock_state.status !== 'running' ||
+            room.clock_state.runningSide !== side) {
+          return fail(request, 'CLOCK_NOT_RUNNING_FOR_PLAYER', 409, allowedOrigin);
+        }
+
+        const moveAt = now();
+        const expired = expireClock(room.clock_state, moveAt);
+        if (expired) {
+          const { data: timedOut, error: timeoutError } = await db.from('multiplayer_rooms')
+            .update({
+              game_state: timedOutGameState(room.game_state, expired.winner),
+              clock_state: expired.clockState,
+              version: room.version + 1,
+              updated_at: new Date(moveAt).toISOString()
+            })
+            .eq('id', room.id).eq('version', room.version)
+            .select('*').maybeSingle();
+          if (timeoutError) throw timeoutError;
+          if (!timedOut) return fail(request, 'MOVE_CONFLICT_REFRESH_REQUIRED', 409, allowedOrigin);
+          await publishRoomUpdate(db, room.id, timedOut.version);
+          return json(request, { room: publicRoom(timedOut), side, serverNow: moveAt }, 200, allowedOrigin);
+        }
+
         let nextState;
         try {
           nextState = validatePlayerMove(room.game_state, side, body.from, body.to);
@@ -161,14 +263,40 @@ export function createMultiplayerHandler({ db, allowedOrigin = 'http://localhost
           const message = error instanceof Error ? error.message : 'ILLEGAL_MOVE';
           return fail(request, message, 422, allowedOrigin);
         }
+
+        const gameFinished = Boolean(nextState.winner || nextState.isDraw);
+        const clockMove = advanceClockForMove(room.clock_state, side, moveAt, gameFinished);
+        if (clockMove.expired) {
+          const timedOutState = timedOutGameState(room.game_state, clockMove.winner);
+          const { data: timedOut, error: timeoutError } = await db.from('multiplayer_rooms')
+            .update({
+              game_state: timedOutState,
+              clock_state: clockMove.clockState,
+              version: room.version + 1,
+              updated_at: new Date(moveAt).toISOString()
+            })
+            .eq('id', room.id).eq('version', room.version)
+            .select('*').maybeSingle();
+          if (timeoutError) throw timeoutError;
+          if (!timedOut) return fail(request, 'MOVE_CONFLICT_REFRESH_REQUIRED', 409, allowedOrigin);
+          await publishRoomUpdate(db, room.id, timedOut.version);
+          return json(request, { room: publicRoom(timedOut), side, serverNow: moveAt }, 200, allowedOrigin);
+        }
+
+        nextState.winReason = null;
         const { data: updated, error: updateError } = await db.from('multiplayer_rooms')
-          .update({ game_state: nextState, version: room.version + 1, updated_at: new Date().toISOString() })
+          .update({
+            game_state: nextState,
+            clock_state: clockMove.clockState,
+            version: room.version + 1,
+            updated_at: new Date(moveAt).toISOString()
+          })
           .eq('id', room.id).eq('version', room.version)
-          .select('id, room_code, host_name, guest_name, game_state, version, expires_at').maybeSingle();
+          .select('*').maybeSingle();
         if (updateError) throw updateError;
         if (!updated) return fail(request, 'MOVE_CONFLICT_REFRESH_REQUIRED', 409, allowedOrigin);
         await publishRoomUpdate(db, room.id, updated.version);
-        return json(request, { room: updated, side }, 200, allowedOrigin);
+        return json(request, { room: publicRoom(updated), side, serverNow: moveAt }, 200, allowedOrigin);
       }
 
       return fail(request, 'UNKNOWN_ACTION', 400, allowedOrigin);
