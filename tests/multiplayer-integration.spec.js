@@ -35,10 +35,19 @@ async function installOnlineMock(page) {
     headers: { 'access-control-allow-origin': '*' }, body: SUPABASE_MODULE
   }));
   await page.route('**/functions/v1/multiplayer', async (route) => {
+    const origin = route.request().headers().origin || '*';
+    const corsHeaders = {
+      'access-control-allow-origin': origin,
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'authorization, apikey, content-type'
+    };
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: corsHeaders });
+    }
     const request = route.request().postDataJSON();
     state.calls.push(request);
     const json = (body, status = 200) => route.fulfill({
-      status, contentType: 'application/json', body: JSON.stringify(body)
+      status, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(body)
     });
     if (request.action === 'create') {
       state.room = {
