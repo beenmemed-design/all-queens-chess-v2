@@ -1101,7 +1101,7 @@
             if (!allMoves(replayBoard, 'A').length) return false;
           } else {
             if (!sameBoard(d.board, startBoard) || d.turn !== 'A' ||
-                d.lastMove !== null || d.winner !== null || d.winLines.length ||
+                d.lastMove !== null || (d.winner !== null && d.winReason !== 'timeout') || d.winLines.length ||
                 d.isDraw || d.drawReason !== null) return false;
           }
 
