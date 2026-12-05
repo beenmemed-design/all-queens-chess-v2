@@ -1628,4 +1628,87 @@ test('AI difficulty round robin completes seeded games with seat swaps', async (
   console.log('AI_ROUND_ROBIN ' + JSON.stringify({ scores, games: summary }));
 });
 
+test('shows both player clocks and offers the four chess time controls with 3+5 as default', async ({ page }) => {
+  await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
+  await expect(page.locator('#timeControlSelect option')).toHaveCount(4);
+  await expect(page.locator('#clockA')).toHaveText('03:00');
+  await expect(page.locator('#clockB')).toHaveText('03:00');
 
+  await page.locator('#timeControlSelect').selectOption('1+2');
+  await expect(page.locator('#clockA')).toHaveText('01:00');
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all-queens-chess-state-v1')));
+  expect(saved.timeControlId).toBe('1+2');
+});
+
+test('deducts the active player time, adds increment and starts the opponent clock after a legal move', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => {
+    window.__AQC_TEST_CLOCK__.setState({
+      timeControlId: '3+5',
+      initialMs: 60000,
+      incrementMs: 5000,
+      remainingMs: { A: 60000, B: 60000 },
+      status: 'running',
+      runningSide: 'A',
+      turnStartedAt: now
+    });
+    window.__AQC_FAKE_TIME__.advance(10000);
+  }, startedAt);
+
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+
+  const clock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(clock.remainingMs.A).toBe(55000);
+  expect(clock.remainingMs.B).toBe(60000);
+  expect(clock.runningSide).toBe('B');
+  expect(clock.status).toBe('running');
+  await expect(page.locator('#clockA')).toHaveText('00:55');
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+});
+
+test('ends a local game when the active player clock reaches zero', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => {
+    window.__AQC_TEST_CLOCK__.setState({
+      timeControlId: '3+5',
+      initialMs: 60000,
+      incrementMs: 5000,
+      remainingMs: { A: 1000, B: 60000 },
+      status: 'running',
+      runningSide: 'A',
+      turnStartedAt: now
+    });
+    window.__AQC_FAKE_TIME__.advance(1001);
+    window.__AQC_TEST_CLOCK__.tick();
+  }, startedAt);
+
+  await expect(page.locator('#victoryModal')).toHaveClass(/show/);
+  await expect(page.locator('#winTitle')).toHaveText('Oniks Siyah Süreyle Kazandı');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all-queens-chess-state-v1')));
+  expect(saved.winner).toBe('B');
+  expect(saved.winReason).toBe('timeout');
+  expect(saved.clockState.status).toBe('finished');
+  expect(saved.clockState.remainingMs.A).toBe(0);
+});
