@@ -1677,7 +1677,7 @@ test('shows both player clocks and offers the four chess time controls with 3+5 
 
   const readClockSeconds = async (selector) => {
     const text = await page.locator(selector).textContent();
-    const match = /^(\\d{2}):(\\d{2})$/.exec((text || '').trim());
+    const match = /^([0-9]{2}):([0-9]{2})$/.exec((text || '').trim());
     expect(match, `Expected a formatted clock in ${selector}, received "${text}"`).not.toBeNull();
     return Number(match[1]) * 60 + Number(match[2]);
   };
