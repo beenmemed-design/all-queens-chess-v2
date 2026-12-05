@@ -1760,8 +1760,8 @@ test('AI turns use the same clock and receive the selected increment', async ({ 
     window.__AQC_TEST_HOOKS__ = true;
   });
   await page.reload();
-  await page.locator('#sideSeg button[data-side="B"]').click();
   await page.locator('#modeSeg button[data-mode="ai"]').click();
+  await page.locator('#sideSeg button[data-side="B"]').click();
   const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
   await page.evaluate((now) => window.__AQC_FAKE_TIME__.advance(400), startedAt);
   await expect(page.locator('#moveCount')).toHaveText('1 hamle', { timeout: 5000 });
