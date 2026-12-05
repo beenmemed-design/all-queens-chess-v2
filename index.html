@@ -1091,7 +1091,8 @@
           if (d.drawReason !== null && d.drawReason !== 'repetition' && d.drawReason !== 'stalemate') return false;
           if (d.winReason !== undefined && d.winReason !== null && d.winReason !== 'timeout') return false;
           if (schemaVersion === 2 &&
-              !validClock(d.clockState, d.turn, Boolean(d.winner || d.isDraw))) return false;
+              (!validClock(d.clockState, d.turn, Boolean(d.winner || d.isDraw)) ||
+                d.clockState.timeControlId !== d.timeControlId)) return false;
 
           const startRows = d.layoutMode === 'corner' ? START_CORNER : START_CLASSIC;
           const startBoard = startRows.join('').split('').map((cell) => cell === '.' ? null : cell);
@@ -1170,7 +1171,12 @@
           timeControlId = Object.hasOwn(TIME_CONTROLS, d.timeControlId) ? d.timeControlId : DEFAULT_TIME_CONTROL;
           board = d.board;
           turn = d.turn;
-          history = d.history;
+          history = schemaVersion === 2
+            ? d.history
+            : d.history.map((snapshot) => ({
+                ...snapshot,
+                clockState: createLocalClock(timeControlId, snapshot.turn, Date.now())
+              }));
           moves = d.moves;
           lastMove = d.lastMove ?? null;
           winner = d.winner === 'A' || d.winner === 'B' ? d.winner : null;
