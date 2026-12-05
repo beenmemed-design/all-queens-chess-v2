@@ -238,6 +238,10 @@ test('online client joins an existing room as the black player', async ({ page }
   await page.locator('#onlineRoomCode').fill('ABCD2345');
   await page.locator('#onlineJoinBtn').click();
   await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('B');
+  await expect(page.locator('#timeControlSelect')).toBeDisabled();
+  await expect(page.locator('#clockA')).toHaveText('03:00');
+  await expect(page.locator('#clockB')).toHaveText('03:00');
+  await expect(page.locator('#tagA')).toHaveText('Hamle Bekleniyor');
   expect(mock.calls.map((call) => call.action)).toEqual(['join', 'get']);
 });
 
