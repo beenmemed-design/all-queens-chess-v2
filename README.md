@@ -9,6 +9,10 @@
 
 Oyunu yerel olarak denemek için Node.js veya ayrıca bir kurulum gerekmez. Google Fonts bağlantısı kullanılamadığında tarayıcı yedek yazı tipleriyle devam eder. **Çevrim içi oyun** ise yalnızca `index.html` dosyasıyla `file://` üzerinden çalışmaz: depo dosyalarının tamamını bir HTTP/HTTPS sunucusuyla açmak, Supabase projesini kurmak ve panelde Project URL ile publishable/anon key girmek gerekir.
 
+## Seri skoru
+
+Yerel iki oyunculu ve yapay zekâ maçlarında kazanan rengin galibiyet sayısı bir artar. Beraberlik puan kazandırmaz. Skorlar bu tarayıcıda ayrı bir yerel kayıt olarak saklanır; yeni oyun başlatmak veya sayfayı kapatmak skorları silmez. Skorları sıfırlamak için oyuncu kartlarının altındaki **Skorları sıfırla** işlemi ve onay penceresi kullanılır. Çevrim içi odalarda ortak skor henüz desteklenmediği için yerel seri skorları gösterilmez.
+
 ## Geliştirme ve test
 
 Testleri çalıştırmak için Node.js 22 ve npm gerekir.
