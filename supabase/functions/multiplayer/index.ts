@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
-import { applyLegalMove, initialGameState, validatePlayerMove } from '../_shared/game-rules.mjs';
+import { initialGameState, validatePlayerMove } from '../_shared/game-rules.mjs';
 
 const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN') || 'http://localhost:4173,http://127.0.0.1:4173';
 function corsHeaders(request: Request) {
@@ -49,8 +49,13 @@ const db = createClient(supabaseUrl, serviceKey, {
 async function publishRoomUpdate(roomId: string, version: number) {
   const channel = db.channel(`room:${roomId}`);
   try {
-    await channel.subscribe();
-  await channel.send({ type: 'broadcast', event: 'room-updated', payload: { version } });
+    await new Promise<void>((resolve, reject) => {
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') resolve();
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(new Error('Realtime channel subscription failed.'));
+      });
+    });
+    await channel.send({ type: 'broadcast', event: 'room-updated', payload: { version } });
   } finally {
     await db.removeChannel(channel);
   }
@@ -112,7 +117,7 @@ Deno.serve(async (request: Request) => {
         .eq('id', room.id).is('guest_token_hash', null)
         .select('id, room_code, host_name, guest_name, game_state, version, expires_at').maybeSingle();
       if (error) throw error;
-      if (!data) return fail('ROOM_FULL', 409);
+      if (!data) return fail(request, 'ROOM_FULL', 409);
       return json(request, { room: data, side: 'B', playerToken: token });
     }
 
@@ -121,7 +126,7 @@ Deno.serve(async (request: Request) => {
       const { data: room, error } = await db.from('multiplayer_rooms').select('*')
         .eq('id', body.roomId).gt('expires_at', new Date().toISOString()).maybeSingle();
       if (error) throw error;
-      if (!room) return fail('ROOM_NOT_FOUND', 404);
+      if (!room) return fail(request, 'ROOM_NOT_FOUND', 404);
       const side = await authenticate(room, body.token);
       if (!side) return fail(request, 'UNAUTHORIZED', 401);
 
@@ -133,7 +138,7 @@ Deno.serve(async (request: Request) => {
         }, side });
       }
 
-      if (!Number.isSafeInteger(body.from) || !Number.isSafeInteger(body.to)) return fail(request, 'INVALID_MOVE');
+      if (typeof body.from !== 'number' || !Number.isSafeInteger(body.from) || typeof body.to !== 'number' || !Number.isSafeInteger(body.to)) return fail(request, 'INVALID_MOVE');
       let nextState;
       try {
         nextState = validatePlayerMove(room.game_state, side, body.from, body.to);
