@@ -2059,9 +2059,13 @@
         render();
         if (winner || isDraw) {
           if (winner) {
-            $('winTitle').textContent = `${pName(winner)} Kazandı`;
-            $('winSub').textContent = `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
-            $('winCoords').textContent = winLines.length
+            $('winTitle').textContent = winReason === 'timeout' ? `${pName(winner)} Süreyle Kazandı` : `${pName(winner)} Kazandı`;
+            $('winSub').textContent = winReason === 'timeout'
+              ? `${pName(turn)} oyuncusunun süresi bitti. ${pName(winner)} süre nedeniyle kazandı.`
+              : `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            $('winCoords').textContent = winReason === 'timeout'
+              ? `${moves.length} hamle · Süre doldu`
+              : winLines.length
               ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
               : '';
           } else {
