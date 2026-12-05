@@ -1,0 +1,4 @@
+project_id = "all-queens-chess"
+
+[functions.multiplayer]
+verify_jwt = false

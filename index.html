@@ -520,6 +520,14 @@
     }
     .pending-actions { display: flex; gap: 8px; margin-top: 8px; }
 
+    .online-panel { border: 1px solid var(--border); background: var(--surface-alt); border-radius: 14px; padding: 14px; }
+    .online-panel h3 { margin: 0 0 10px; font: 700 15px var(--font-display); }
+    .online-fields { display: grid; gap: 8px; }
+    .online-fields input { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 9px; padding: 10px; background: var(--surface); color: var(--text); font: 12px var(--font-sans); }
+    .online-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+    .online-actions .btn { flex: 1 1 auto; min-height: 38px; padding: 7px 10px; font-size: 12px; }
+    .online-message { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .online-code { margin-top: 8px; padding: 10px; border: 1px dashed var(--accent); border-radius: 9px; text-align: center; font: 700 20px var(--font-mono); letter-spacing: .16em; }
     .log {
       max-height: 160px;
       overflow-y: auto;
@@ -732,6 +740,26 @@
           </div>
         </div>
       </div>
+
+      <section class="online-panel" aria-labelledby="onlineTitle">
+        <h3 id="onlineTitle">Çevrim İçi Oyun</h3>
+        <div class="online-fields">
+          <input id="onlineUrl" type="url" autocomplete="url" placeholder="Supabase Project URL" aria-label="Supabase proje URL'si">
+          <input id="onlineAnonKey" type="password" autocomplete="off" placeholder="Supabase Publishable / anon key" aria-label="Supabase public anon anahtarı">
+          <input id="onlineName" type="text" maxlength="24" autocomplete="nickname" placeholder="Oyuncu adın" aria-label="Oyuncu adı">
+          <input id="onlineRoomCode" type="text" maxlength="8" autocomplete="off" placeholder="8 karakterli oda kodu" aria-label="Oda kodu">
+        </div>
+        <div class="online-actions">
+          <button class="btn primary" id="onlineCreateBtn" type="button">Oda Oluştur</button>
+          <button class="btn" id="onlineJoinBtn" type="button">Odaya Katıl</button>
+        </div>
+        <div class="online-code" id="onlineCodeDisplay" hidden></div>
+        <div class="online-actions">
+          <button class="btn" id="onlineCopyBtn" type="button" hidden>Kodu Kopyala</button>
+          <button class="btn" id="onlineLeaveBtn" type="button" hidden>Bağlantıyı Kes</button>
+        </div>
+        <p class="online-message" id="onlineMessage" role="status" aria-live="polite">İki bilgisayardan aynı Supabase projesine bağlanıp oda koduyla eşleşin. Anahtar yalnızca tarayıcıda kullanılır.</p>
+      </section>
 
       <div class="section-sep">
         <div class="status-head" style="margin-bottom:6px;">
@@ -1326,6 +1354,10 @@
       }
 
       function requestConfigChange(cfg) {
+        if (onlineSession) {
+          onlineMoveError('Çevrim içi oyunda oyun modu ve başlangıç düzeni değiştirilemez.');
+          return;
+        }
         const over = Boolean(winner || isDraw);
         if (moves.length > 0 && !over) {
           const wasOpen = Boolean(pendingConfig);
@@ -1417,6 +1449,15 @@
       }
 
       function doMove(from, to) {
+        if (onlineSession && !applyingRemoteMove) {
+          if (onlineSession.side !== turn) return;
+          if (typeof window.__aqOnlineSubmitMove !== 'function') {
+            onlineMoveError('Çevrim içi mod henüz yüklenmedi.');
+            return;
+          }
+          window.__aqOnlineSubmitMove(from, to);
+          return;
+        }
         const p = board[from];
         history.push({ board: board.slice(), turn, lastMove, moves: moves.slice() });
         board[to] = p; board[from] = null;
@@ -1471,7 +1512,8 @@
       }
 
       function tap(idx) {
-        if (winner || isDraw || (gameMode === 'ai' && turn === aiSide())) return;
+        if (winner || isDraw || (gameMode === 'ai' && turn === aiSide()) ||
+            (onlineSession && onlineSession.side !== turn)) return;
         const targets = selected !== null ? legalMoves(board, selected) : [];
         if (selected !== null && targets.includes(idx)) { doMove(selected, idx); return; }
         if (board[idx] === turn) {
@@ -1583,8 +1625,8 @@
 
         $('avatarA').innerHTML = queenSvg('A');
         $('avatarB').innerHTML = queenSvg('B');
-        $('nameA').textContent = pName('A');
-        $('nameB').textContent = pName('B');
+        $('nameA').textContent = onlineSession?.names?.A || pName('A');
+        $('nameB').textContent = onlineSession?.names?.B || pName('B');
         $('cardA').classList.toggle('active', (!over && turn === 'A') || winner === 'A');
         $('cardB').classList.toggle('active', (!over && turn === 'B') || winner === 'B');
         $('tagA').textContent = winner === 'A' ? 'Kazandı' : isDraw ? 'Berabere' : turn === 'A' ? (aiBusy && aiSide() === 'A' ? 'Düşünüyor' : 'Sıra Sende') : 'Bekliyor';
@@ -1608,8 +1650,9 @@
         if (storageWarning) $('statusNote').textContent = storageWarning;
 
         const blockUndoAfterAiOpening = gameMode === 'ai' && humanSide === 'B' && history.length <= 1 && !over;
-        $('undoBtn').disabled = !history.length || aiBusy || blockUndoAfterAiOpening;
-        $('hintBtn').disabled = over || aiBusy;
+        $('undoBtn').disabled = Boolean(onlineSession) || !history.length || aiBusy || blockUndoAfterAiOpening;
+        $('hintBtn').disabled = Boolean(onlineSession) || over || aiBusy;
+        $('resetBtn').disabled = Boolean(onlineSession);
         $('resetBtn').textContent = confirmReset ? 'Sıfırlamayı Onayla' : 'Yeni Oyun';
 
         const logEl = $('moveLog');
@@ -1718,6 +1761,72 @@
         render();
       });
 
+      let onlineSession = null;
+      let applyingRemoteMove = false;
+      function onlineMoveError(message) {
+        $('onlineMessage').textContent = message;
+        $('onlineMessage').setAttribute('data-state', 'error');
+      }
+      function applyOnlineRoomState(remoteState, side, names) {
+        if (!remoteState || !Array.isArray(remoteState.board) || remoteState.board.length !== 25 ||
+            !['A', 'B'].includes(remoteState.turn)) throw new Error('Sunucudan geçersiz oyun durumu geldi.');
+        applyingRemoteMove = true;
+        try {
+          board = remoteState.board.slice();
+          turn = remoteState.turn;
+          history = Array.isArray(remoteState.history) ? remoteState.history : [];
+          moves = Array.isArray(remoteState.moves) ? remoteState.moves : [];
+          lastMove = remoteState.lastMove || null;
+          winner = remoteState.winner || null;
+          winLines = Array.isArray(remoteState.winLines) ? remoteState.winLines : [];
+          isDraw = Boolean(remoteState.isDraw);
+          drawReason = remoteState.drawReason || null;
+          gameMode = 'pvp';
+          selected = null; hintMove = null; pendingSlide = null;
+          clearTimeout(aiTimer); clearTimeout(modalTimer);
+          closeModals();
+          render();
+        } finally {
+          applyingRemoteMove = false;
+        }
+      }
+      window.allQueensChessOnline = {
+        setSession(session) {
+          onlineSession = session;
+          gameMode = 'pvp';
+          applyOnlineRoomState(session.gameState, session.side, session.names);
+          $('onlineCodeDisplay').textContent = session.code;
+          $('onlineCodeDisplay').hidden = false;
+          $('onlineCopyBtn').hidden = false;
+          $('onlineLeaveBtn').hidden = false;
+          $('onlineCreateBtn').disabled = true;
+          $('onlineJoinBtn').disabled = true;
+          $('onlineMessage').textContent = session.side === 'A'
+            ? 'Oda hazır. Kodu arkadaşına gönder; ikinci oyuncu katılınca başlayabilirsiniz.'
+            : 'Odaya katıldın. Kırmızı oyuncunun hamlesi bekleniyor.';
+        },
+        applyState(state, names) {
+          if (!onlineSession) return;
+          onlineSession.names = names || onlineSession.names;
+          applyOnlineRoomState(state, onlineSession.side, onlineSession.names);
+          $('onlineMessage').textContent = winner ? 'Oyun tamamlandı.' : 'Bağlandı · Hamleler eşitleniyor.';
+        },
+        clearSession() {
+          onlineSession = null;
+          selected = null;
+          $('onlineCodeDisplay').hidden = true;
+          $('onlineCopyBtn').hidden = true;
+          $('onlineLeaveBtn').hidden = true;
+          $('onlineCreateBtn').disabled = false;
+          $('onlineJoinBtn').disabled = false;
+          newGame();
+          $('onlineMessage').textContent = 'Çevrim içi oturum kapatıldı. Yerel oyun modundasın.';
+        },
+        moveError: onlineMoveError,
+        get side() { return onlineSession?.side || null; },
+        get turn() { return turn; }
+      };
+
       buildBoard();
       if (loadState()) {
         render();
@@ -1743,6 +1852,7 @@
       }
     })();
   </script>
+  <script type="module" src="./multiplayer-client.js"></script>
 </body>
 </html>
 
