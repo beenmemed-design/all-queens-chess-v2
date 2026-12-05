@@ -50,31 +50,39 @@ alter table public.multiplayer_rooms
     and clock_state->>'timeControlId' in ('1+2', '3+5', '5+5', '10+5')
     and clock_state ? 'initialMs'
     and jsonb_typeof(clock_state->'initialMs') = 'number'
-    and (clock_state->>'initialMs')::numeric > 0
     and clock_state ? 'incrementMs'
     and jsonb_typeof(clock_state->'incrementMs') = 'number'
-    and (clock_state->>'incrementMs')::numeric >= 0
     and clock_state ? 'status'
     and clock_state->>'status' in ('waiting', 'running', 'finished')
     and (
-      (clock_state->>'timeControlId' = '1+2' and (clock_state->>'initialMs')::numeric = 60000 and (clock_state->>'incrementMs')::numeric = 2000)
-      or (clock_state->>'timeControlId' = '3+5' and (clock_state->>'initialMs')::numeric = 180000 and (clock_state->>'incrementMs')::numeric = 5000)
-      or (clock_state->>'timeControlId' = '5+5' and (clock_state->>'initialMs')::numeric = 300000 and (clock_state->>'incrementMs')::numeric = 5000)
-      or (clock_state->>'timeControlId' = '10+5' and (clock_state->>'initialMs')::numeric = 600000 and (clock_state->>'incrementMs')::numeric = 5000)
+      (clock_state->>'timeControlId' = '1+2' and clock_state->'initialMs' = '60000'::jsonb and clock_state->'incrementMs' = '2000'::jsonb)
+      or (clock_state->>'timeControlId' = '3+5' and clock_state->'initialMs' = '180000'::jsonb and clock_state->'incrementMs' = '5000'::jsonb)
+      or (clock_state->>'timeControlId' = '5+5' and clock_state->'initialMs' = '300000'::jsonb and clock_state->'incrementMs' = '5000'::jsonb)
+      or (clock_state->>'timeControlId' = '10+5' and clock_state->'initialMs' = '600000'::jsonb and clock_state->'incrementMs' = '5000'::jsonb)
     )
     and clock_state ? 'runningSide'
     and clock_state ? 'turnStartedAt'
     and clock_state ? 'remainingMs'
     and jsonb_typeof(clock_state->'remainingMs') = 'object'
-    and jsonb_typeof(clock_state->'remainingMs'->'A') = 'number'
-    and (clock_state->'remainingMs'->>'A')::numeric >= 0
-    and jsonb_typeof(clock_state->'remainingMs'->'B') = 'number'
-    and (clock_state->'remainingMs'->>'B')::numeric >= 0
+    and case
+      when jsonb_typeof(clock_state->'remainingMs'->'A') = 'number'
+      then (clock_state->'remainingMs'->>'A')::numeric >= 0
+      else false
+    end
+    and case
+      when jsonb_typeof(clock_state->'remainingMs'->'B') = 'number'
+      then (clock_state->'remainingMs'->>'B')::numeric >= 0
+      else false
+    end
     and (
       (clock_state->>'status' = 'running'
         and clock_state->>'runningSide' in ('A', 'B')
         and jsonb_typeof(clock_state->'turnStartedAt') = 'number'
-        and (clock_state->>'turnStartedAt')::numeric >= 0)
+        and case
+          when jsonb_typeof(clock_state->'turnStartedAt') = 'number'
+          then (clock_state->>'turnStartedAt')::numeric >= 0
+          else false
+        end)
       or
       (clock_state->>'status' in ('waiting', 'finished')
         and clock_state->'runningSide' = 'null'::jsonb
