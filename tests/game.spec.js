@@ -1706,6 +1706,12 @@ test('deducts the active player time, adds increment and starts the opponent clo
   expect(clock.status).toBe('running');
   await expect(page.locator('#clockA')).toHaveText('00:55');
   await expect(page.locator('#clockB')).toHaveText('01:00');
+
+  await page.reload();
+  const restored = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(restored.runningSide).toBe('B');
+  expect(restored.remainingMs.A).toBe(55000);
+  expect(restored.remainingMs.B).toBe(60000);
 });
 
 test('ends a local game when the active player clock reaches zero', async ({ page }) => {
