@@ -123,8 +123,12 @@
       names: active.names, gameState: active.gameState
     });
     $('onlineRoomCode').value = active.code;
-    await connectRealtime();
-    await refresh();
+    try {
+      await connectRealtime();
+      await refresh();
+    } catch (error) {
+      message('Oda oluşturuldu; canlı bağlantı kurulamadı. Sayfayı yenileyerek tekrar dene. ' + error.message, true);
+    }
   }
 
   async function run(action) {
@@ -209,8 +213,12 @@
         code: active.code, roomId: active.roomId, side: active.side,
         names: active.names, gameState: active.gameState
       });
-      await connectRealtime();
-      message('Önceki çevrim içi oturum yeniden bağlandı.');
+      try {
+        await connectRealtime();
+        message('Önceki çevrim içi oturum yeniden bağlandı.');
+      } catch (error) {
+        message('Oda oturumu geri yüklendi ancak canlı bağlantı kurulamadı. Sayfayı yenileyerek tekrar dene. ' + error.message, true);
+      }
     } catch (error) {
       active = null;
       localStorage.removeItem(SESSION_KEY);
