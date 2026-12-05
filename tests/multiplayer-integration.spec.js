@@ -364,18 +364,64 @@ test('Edge Function joins a room and publishes the updated version', async () =>
   expect(db.broadcasts[0].message.payload.version).toBe(joined.room.version);
 });
 
+test('Edge Function defaults to 3+5, starts when the guest joins and adds increment after legal moves', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Ev Sahibi' })).json();
+  expect(created.room.clock_state.timeControlId).toBe('3+5');
+  expect(created.room.clock_state.status).toBe('waiting');
+
+  const joined = await (await edgeRequest(handler, {
+    action: 'join', name: 'Konuk', code: created.room.room_code
+  })).json();
+  expect(joined.room.clock_state.status).toBe('running');
+  expect(joined.room.clock_state.runningSide).toBe('A');
+  expect(joined.room.clock_state.remainingMs.A).toBe(180000);
+
+  now += 12000;
+  const moved = await (await edgeRequest(handler, {
+    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
+  })).json();
+  expect(moved.room.clock_state.runningSide).toBe('B');
+  expect(moved.room.clock_state.remainingMs.A).toBe(173000);
+  expect(moved.room.clock_state.remainingMs.B).toBe(180000);
+});
+
+test('Edge Function rejects unknown time controls and declares timeout using server time', async () => {
+  const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
+  const db = new FakeSupabase();
+  let now = Date.parse('2026-01-01T00:00:00.000Z');
+  const handler = createMultiplayerHandler({ db, now: () => now });
+  const invalid = await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: 'unlimited' });
+  expect(invalid.status).toBe(400);
+  expect((await invalid.json()).error).toBe('INVALID_TIME_CONTROL');
+
+  const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo', timeControlId: '1+2' })).json();
+  await edgeRequest(handler, { action: 'join', name: 'Konuk', code: created.room.room_code });
+  now += 60001;
+  const fetched = await (await edgeRequest(handler, {
+    action: 'get', roomId: created.room.id, token: created.playerToken
+  })).json();
+  expect(fetched.room.game_state.winner).toBe('B');
+  expect(fetched.room.game_state.winReason).toBe('timeout');
+  expect(fetched.room.clock_state.status).toBe('finished');
+  expect(fetched.room.clock_state.remainingMs.A).toBe(0);
+});
+
 test('Edge Function validates turn ownership and rejects optimistic version conflicts', async () => {
   const { createMultiplayerHandler } = await import('../supabase/functions/_shared/multiplayer-handler.mjs');
   const db = new FakeSupabase(), handler = createMultiplayerHandler({ db });
   const created = await (await edgeRequest(handler, { action: 'create', name: 'Mo' })).json();
+  const joined = await (await edgeRequest(handler, {
+    action: 'join', name: 'Konuk', code: created.room.room_code
+  })).json();
   const validMove = await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 11
   });
   expect(validMove.status).toBe(200);
   expect((await validMove.json()).room.game_state.turn).toBe('B');
-  const joined = await (await edgeRequest(handler, {
-    action: 'join', roomId: created.room.id, name: 'Konuk', code: created.room.room_code
-  })).json();
   const wrongTurn = await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 15
   });
