@@ -23,8 +23,8 @@
 - **Depo koruması:** `main` için son kaydedilmiş Ruleset incelemesinde etkin `protect-main` ID `28685969`; PR zorunluluğu, `deletion`, `non_fast_forward` ve üç zorunlu CI kontrolü içeriyordu. Bu ayarların kaydı 2026-12-04 tarihli doğrulamadır; v038 görevi sırasında kurallar değiştirilmedi.
 - **PR #2:** Güncel `main` ile ayrıştığı ve açıklaması eskidiği için kapatıldı; birleştirilmedi. Kaynak dalı `migration/bootstrap-lockfile` tarihçe için korunuyor.
 - **PR #14:** PR #16 merge sonrası geçersiz kaldığından 2026-12-05 tarihinde kapatıldı; birleştirilmedi.
-- **PR #17:** Köşe başlangıç düzenini kaldırır. PR HEAD `eab49bc4719cd75bc41ca903f5e9646d2607be61`; CI #75 Playwright Tests başarılı, security-scan npm audit uç noktasının `UNKNOWN` hatası nedeniyle başarısız oldu (yeniden deneme de aynı servis hatasıyla sonuçlandı); `ci-gate` başarısız. PR açık, birleştirilmedi.
-- **PR #18:** AUDITOR bulgularının kod/test/dokümantasyon düzeltmeleri. Güncel PR HEAD `4832cb987f41d2c8b67a06422d71ded50f88e6ec`; CI #77 security-scan başarılı, Playwright çalışması tamamlanma bekliyor. PR açık, birleştirilmedi.
+- **PR #17:** Köşe başlangıç düzenini kaldırır; [PR #17](https://github.com/beenmemed-design/all-queens-chess-v2/pull/17). CI #75 Playwright Tests başarılı, security-scan npm audit uç noktasının `UNKNOWN` hatası nedeniyle başarısız oldu (ilk yeniden deneme de aynı servis hatasını verdi); ek yeniden deneme başlatıldı. PR açık, birleştirilmedi.
+- **PR #18:** AUDITOR bulgularının kod/test/dokümantasyon düzeltmeleri; [PR #18](https://github.com/beenmemed-design/all-queens-chess-v2/pull/18). Güncel HEAD ve CI sonuçları PR açıklamasındaki güncel kanıt bölümünden izlenir. PR açık, birleştirilmedi.
 - **Windows EXE / Android:** Bu depoda henüz paket oluşturulmamıştır.
 - **AI genel güç sıralaması:** Yeterli çeşitlilikte oyun ve başlangıç konumuyla kanıtlanmış değildir.
 
