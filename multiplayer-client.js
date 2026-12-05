@@ -78,6 +78,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
     channel.on('presence', { event: 'sync' }, () => {
       const peers = Object.values(channel.presenceState()).flat();
       const opponentOnline = peers.some((peer) => peer.side !== active.side);
+      refresh().catch((error) => message('Oda durumu alınamadı: ' + error.message, true));
       if (opponentOnline) message('Rakip çevrim içi · Oda kodu: ' + active.code);
       else message('Rakip bağlantısı bekleniyor · Oda kodu: ' + active.code);
     });
