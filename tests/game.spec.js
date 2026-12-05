@@ -1637,7 +1637,7 @@ test('shows both player clocks and offers the four chess time controls with 3+5 
   await page.locator('#timeControlSelect').selectOption('1+2');
   await expect(page.locator('#clockA')).toHaveText('01:00');
   await expect(page.locator('#clockB')).toHaveText('01:00');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all-queens-chess-state-v1')));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
   expect(saved.timeControlId).toBe('1+2');
 });
 
@@ -1706,7 +1706,7 @@ test('ends a local game when the active player clock reaches zero', async ({ pag
 
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
   await expect(page.locator('#winTitle')).toHaveText('Oniks Siyah Süreyle Kazandı');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all-queens-chess-state-v1')));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
   expect(saved.winner).toBe('B');
   expect(saved.winReason).toBe('timeout');
   expect(saved.clockState.status).toBe('finished');
