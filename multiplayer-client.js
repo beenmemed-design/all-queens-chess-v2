@@ -17,17 +17,27 @@
   }
 
   const SERVER_ERROR_MESSAGES = {
+    METHOD_NOT_ALLOWED: 'Bu çevrim içi işlem desteklenmiyor.',
+    INVALID_JSON: 'Sunucuya gönderilen istek okunamadı. Tekrar dene.',
+    INVALID_NAME: 'Oyuncu adı 1–24 karakter olmalı.',
+    INVALID_TIME_CONTROL: 'Seçilen oyun saati geçersiz.',
     ROOM_CODE_ALLOCATION_FAILED: 'Oda oluşturulamadı. Biraz sonra tekrar dene.',
     INVALID_ROOM_OR_NAME: 'Oda kodu veya oyuncu adı geçersiz.',
     ROOM_NOT_FOUND: 'Oda bulunamadı veya süresi dolmuş.',
     ROOM_FULL: 'Bu oda zaten dolu.',
     ROOM_NOT_READY_FOR_JOIN: 'Odaya henüz katılınamıyor. Oda sahibinin bağlantısını bekle.',
+    INVALID_SESSION: 'Çevrim içi oturum bilgisi geçersiz. Yeniden bağlan.',
+    UNAUTHORIZED: 'Bu odaya erişim doğrulanamadı. Yeniden bağlan.',
+    INVALID_MOVE: 'Gönderilen hamle biçimi geçersiz.',
     GAME_ALREADY_FINISHED: 'Oyun sunucuda tamamlanmış.',
     NOT_YOUR_TURN: 'Şu anda hamle sırası sende değil.',
     NOT_YOUR_PIECE: 'Kendi vezirlerinden birini seçmelisin.',
     ILLEGAL_MOVE: 'Bu kareye geçerli bir vezir hamlesi yapılamaz.',
+    CLOCK_NOT_RUNNING_FOR_PLAYER: 'Saatin çalışmadığı için şu anda hamle yapamazsın.',
     INVALID_GAME_STATE_OR_MOVE: 'Oyun durumu veya hamle geçersiz.',
-    MOVE_CONFLICT_REFRESH_REQUIRED: 'Oyun güncellenmiş; tahta sunucudan yeniden eşitlenecek.'
+    MOVE_CONFLICT_REFRESH_REQUIRED: 'Oyun güncellenmiş; tahta sunucudan yeniden eşitlenecek.',
+    UNKNOWN_ACTION: 'İstenen çevrim içi işlem tanınmadı.',
+    INTERNAL_ERROR: 'Sunucuda beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.'
   };
 
   function friendlyError(error, fallback = 'Çevrim içi işlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.') {
