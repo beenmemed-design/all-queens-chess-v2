@@ -874,7 +874,7 @@
       function createLocalClock(id = timeControlId, side = 'A', nowMs = Date.now(), running = true) {
         const control = TIME_CONTROLS[id] || TIME_CONTROLS[DEFAULT_TIME_CONTROL];
         return {
-          timeControlId: id in TIME_CONTROLS ? id : DEFAULT_TIME_CONTROL,
+          timeControlId: Object.hasOwn(TIME_CONTROLS, id) ? id : DEFAULT_TIME_CONTROL,
           initialMs: control.initialMs,
           incrementMs: control.incrementMs,
           remainingMs: { A: control.initialMs, B: control.initialMs },
@@ -1049,6 +1049,20 @@
               (l.p === 'A' || l.p === 'B')
             )
           );
+          const validClock = (clock, expectedSide, terminal) => {
+            if (!clock || typeof clock !== 'object' ||
+                !Object.hasOwn(TIME_CONTROLS, clock.timeControlId)) return false;
+            const control = TIME_CONTROLS[clock.timeControlId];
+            if (clock.initialMs !== control.initialMs || clock.incrementMs !== control.incrementMs ||
+                !Number.isFinite(clock.remainingMs?.A) || !Number.isFinite(clock.remainingMs?.B) ||
+                clock.remainingMs.A < 0 || clock.remainingMs.B < 0) return false;
+            if (clock.status === 'running') {
+              return !terminal && ['A', 'B'].includes(clock.runningSide) &&
+                clock.runningSide === expectedSide && Number.isFinite(clock.turnStartedAt);
+            }
+            return clock.status === 'finished' && terminal &&
+              clock.runningSide === null && clock.turnStartedAt === null;
+          };
           const validSnap = (h) => (
             h && typeof h === 'object' &&
             Array.isArray(h.board) && h.board.length === 25 &&
@@ -1056,7 +1070,10 @@
             hasSixPerSide(h.board) &&
             (h.turn === 'A' || h.turn === 'B') &&
             Array.isArray(h.moves) && h.moves.every(validMove) &&
-            (h.lastMove === undefined || validLast(h.lastMove))
+            (h.lastMove === undefined || validLast(h.lastMove)) &&
+            (schemaVersion !== 2 ||
+              (validClock(h.clockState, h.turn, false) &&
+                h.clockState.timeControlId === d.timeControlId))
           );
           if (!Array.isArray(d.moves) || !d.moves.every(validMove)) return false;
           if (!Array.isArray(d.history) || !d.history.every(validSnap)) return false;
@@ -1073,16 +1090,8 @@
           if (typeof d.isDraw !== 'boolean') return false;
           if (d.drawReason !== null && d.drawReason !== 'repetition' && d.drawReason !== 'stalemate') return false;
           if (d.winReason !== undefined && d.winReason !== null && d.winReason !== 'timeout') return false;
-          if (schemaVersion === 2) {
-            const clock = d.clockState;
-            if (!clock || !Object.hasOwn(TIME_CONTROLS, clock.timeControlId) ||
-                !Number.isFinite(clock.remainingMs?.A) || !Number.isFinite(clock.remainingMs?.B) ||
-                clock.remainingMs.A < 0 || clock.remainingMs.B < 0 ||
-                !['running', 'finished'].includes(clock.status) ||
-                (clock.status === 'running' && (!['A', 'B'].includes(clock.runningSide) ||
-                  !Number.isFinite(clock.turnStartedAt))) ||
-                (clock.status === 'finished' && (clock.runningSide !== null || clock.turnStartedAt !== null))) return false;
-          }
+          if (schemaVersion === 2 &&
+              !validClock(d.clockState, d.turn, Boolean(d.winner || d.isDraw))) return false;
 
           const startRows = d.layoutMode === 'corner' ? START_CORNER : START_CLASSIC;
           const startBoard = startRows.join('').split('').map((cell) => cell === '.' ? null : cell);
