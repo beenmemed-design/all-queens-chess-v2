@@ -39,6 +39,16 @@ Bu özellik Supabase Realtime Broadcast ve PostgreSQL üzerinde çalışan Edge 
 - Realtime kanalı yalnızca sürüm bildirimi yayınlar; tahta durumu oyuncu token'ı doğrulandıktan sonra Edge Function'dan alınır.
 - Oda 24 saat sonra geçersiz olur. Süresi dolan satırlar `cleanup_expired_multiplayer_rooms()` fonksiyonuyla temizlenebilir.
 
+### Süresi dolan odaların temizliği
+
+Migration, otomatik zamanlayıcı (pg_cron veya harici scheduler) kurmaz. Başlangıç işletim kararı, gereksiz zamanlayıcı/altyapı eklememek için **elle bakım** yapmaktır. Yetkili Supabase SQL Editor oturumunda aşağıdaki sorgu çalıştırılarak silinen satır sayısı alınabilir:
+
+```sql
+select public.cleanup_expired_multiplayer_rooms();
+```
+
+Canlı kullanımda oda hacmi ve biriken süresi dolmuş satırlar izlenmeli; hacim düzenli bakımı gerektirirse ayrıca zamanlanmış görev planlanmalıdır. Bu depo değişikliği canlı projede otomatik bir temizleme görevi kurulduğu anlamına gelmez.
+
 ## Güvenlik sınırları ve canlı doğrulama
 
 - Oda tablosunda RLS açıktır ve anon/authenticated için doğrudan tablo politikası yoktur.
