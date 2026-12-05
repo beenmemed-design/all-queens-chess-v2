@@ -541,7 +541,7 @@ test('restores the default local score note after score storage recovers', async
     };
   });
   await page.goto('/');
-  await expect(page.locator('#scoreStorageNote')).toHaveText('Seri skoru bu tarayıcıya kaydedilemedi.');
+  await expect(page.locator('#scoreStorageNote')).toHaveText('Kayıtlı seri skoru okunamadı; yeni skor kaydı başlatıldı.');
 
   const sequence = [
     [22, 18], [0, 12], [1, 16], [21, 17], [16, 11],
