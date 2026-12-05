@@ -294,6 +294,9 @@ test('Edge Function validates turn ownership and rejects optimistic version conf
   });
   expect(validMove.status).toBe(200);
   expect((await validMove.json()).room.game_state.turn).toBe('B');
+  const joined = await (await edgeRequest(handler, {
+    action: 'join', roomId: created.room.id, name: 'Konuk', code: created.room.room_code
+  })).json();
   const wrongTurn = await edgeRequest(handler, {
     action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 15
   });
@@ -301,7 +304,7 @@ test('Edge Function validates turn ownership and rejects optimistic version conf
   expect((await wrongTurn.json()).error).toBe('NOT_YOUR_TURN');
   db.conflictNextUpdate = true;
   const conflict = await edgeRequest(handler, {
-    action: 'move', roomId: created.room.id, token: created.playerToken, from: 10, to: 15
+    action: 'move', roomId: created.room.id, token: joined.playerToken, from: 0, to: 5
   });
   expect(conflict.status).toBe(409);
   expect((await conflict.json()).error).toBe('MOVE_CONFLICT_REFRESH_REQUIRED');
