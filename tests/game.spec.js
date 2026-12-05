@@ -332,6 +332,8 @@ test('keeps the 390px mobile header and player cards free of collisions and over
     const brand = document.querySelector('.brand').getBoundingClientRect();
     const actions = document.querySelector('.top-actions').getBoundingClientRect();
     const avatar = document.querySelector('.player-avatar').getBoundingClientRect();
+    const playerCardA = document.querySelector('#cardA').getBoundingClientRect();
+    const playerCardB = document.querySelector('#cardB').getBoundingClientRect();
     const playerSub = document.querySelector('.player-sub');
     const playerSubStyle = getComputedStyle(playerSub);
     return {
@@ -341,6 +343,7 @@ test('keeps the 390px mobile header and player cards free of collisions and over
       actionsTop: actions.top,
       avatarWidth: avatar.width,
       avatarHeight: avatar.height,
+      playerCardsStacked: playerCardB.top >= playerCardA.bottom,
       playerSubFontSize: playerSubStyle.fontSize,
       playerSubWhiteSpace: playerSubStyle.whiteSpace,
       playerSubScrollWidth: playerSub.scrollWidth,
@@ -353,6 +356,7 @@ test('keeps the 390px mobile header and player cards free of collisions and over
   expect(metrics.actionsTop).toBeGreaterThanOrEqual(metrics.brandBottom);
   expect(metrics.avatarWidth).toBe(30);
   expect(metrics.avatarHeight).toBe(30);
+  expect(metrics.playerCardsStacked).toBe(true);
   expect(metrics.playerSubFontSize).toBe('11px');
   expect(metrics.playerSubWhiteSpace).toBe('nowrap');
   expect(metrics.playerSubScrollWidth).toBeLessThanOrEqual(metrics.playerSubClientWidth);
