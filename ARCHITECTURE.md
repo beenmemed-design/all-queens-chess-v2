@@ -20,6 +20,9 @@ Mevcut sürüm tek HTML dosyasında çalışan bir prototiptir. İlk aşamada bu
 | Arayüz | Tahta çizimi, taş etkileşimi, ayarlar ve oyun pencereleri |
 | Kalıcılık | Tarayıcı `localStorage` alanına kayıt ve yükleme |
 | Sunum efektleri | Ses, animasyon ve konfeti |
+| Oyun saati | Yerel süre durumu ve hamle başına ek süre; çevrim içi modda sunucu tarafından doğrulanan clock_state |
+| Çevrim içi istemci | multiplayer-client.js üzerinden oda durumu, Realtime bildirimi ve sunucu saati eşitlemesi |
+| Çevrim içi sunucu | Supabase Edge Function; hamle ve saat durumunu sürüm kontrollü tek güncellemede kaydeder |
 
 Bu tablo mevcut kodun mantıksal sorumluluklarını gösterir; henüz ayrı dosyalara veya modüllere ayrıldıkları anlamına gelmez.
 
@@ -70,6 +73,16 @@ Ses, animasyon ve konfeti oyun kurallarından bağımsız olmalıdır. Efektleri
 
 Önerilen kayıt şeması, mevcut kayıt biçiminin incelenmesi ve geriye dönük uyumluluk planı tamamlanmadan uygulanmayacaktır.
 
+### 4.1 Oyun saati ve çevrim içi otorite
+
+- Yerel modlarda her oyuncunun ayrı kalan süresi vardır. Yalnızca sırası gelen tarafın saati azalır.
+- Zaman kontrolü dört sabit seçenekten biridir: 1+2, 3+5 (varsayılan), 5+5 veya 10+5. Süreler dakika, eklemeler saniye cinsindendir.
+- Geçerli hamle tamamlandığında hamleyi yapan oyuncunun saatine ekleme eklenir; ardından rakibin saati başlar.
+- Süre sıfıra geldiğinde oyun süre nedeniyle sona erer ve diğer oyuncu kazanır. Normal galibiyet veya beraberlikte iki saat durur.
+- Yerel kayıt şeması seçilen zaman kontrolünü, her iki oyuncunun kalan süresini, çalışan tarafı ve başlama zamanını taşır. Eski kayıtlar 3+5 varsayılanıyla yükseltilir.
+- Çevrim içi modda saat tek otorite olarak Supabase Edge Function tarafından hesaplanır. clock_state ile tahta durumu aynı sürüm kontrollü veritabanı güncellemesinde tutulur; istemci yalnızca sunucudan gelen süreyi görüntüler.
+- Çevrim içi oda saati ikinci oyuncu katıldığında başlar. Yenileme/yeniden bağlanma sunucu saatini geri yükler; istemci saati sonucu belirleyemez.
+- Migration 202612050002_chess_clocks.sql, mevcut odalara varsayılan 3+5 saat durumunu ekler.
 ## 5. Test mimarisi
 
 ### Birim testleri
