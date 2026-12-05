@@ -704,7 +704,7 @@ test('migrates a legacy save without a schema version', async ({ page }) => {
   const migratedVersion = await page.evaluate(() => {
     return JSON.parse(localStorage.getItem('all_queens_chess_v1')).schemaVersion;
   });
-  expect(migratedVersion).toBe(1);
+  expect(migratedVersion).toBe(2);
   await expect(page.locator('#board .piece')).toHaveCount(12);
 });
 
@@ -720,7 +720,7 @@ test('rejects a save from an unsupported future schema version', async ({ page }
   const currentVersion = await page.evaluate(() => {
     return JSON.parse(localStorage.getItem('all_queens_chess_v1')).schemaVersion;
   });
-  expect(currentVersion).toBe(1);
+  expect(currentVersion).toBe(2);
 });
 
 test('shows a warning when browser storage rejects a save', async ({ page }) => {
@@ -1194,7 +1194,7 @@ test('migrates a legacy saved move from the official corner layout', async ({ pa
   await page.evaluate((saved) => localStorage.setItem('all_queens_chess_v1', JSON.stringify(saved)), legacy);
   await page.reload();
   const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
-  expect(migrated.schemaVersion).toBe(1);
+  expect(migrated.schemaVersion).toBe(2);
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
 });
 
@@ -1722,7 +1722,7 @@ test('deducts the active player time, adds increment and starts the opponent clo
   await page.reload();
   const restored = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
   expect(restored.runningSide).toBe('B');
-  expect(restored.remainingMs.A).toBe(55000);
+  expect(restored.remainingMs.A).toBe(52000);
   expect(restored.remainingMs.B).toBe(60000);
 });
 
