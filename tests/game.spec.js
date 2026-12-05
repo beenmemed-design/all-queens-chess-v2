@@ -1671,18 +1671,46 @@ test('upgrades an existing version-one local save and its undo history to the de
 
 test('shows both player clocks and offers the four chess time controls with 3+5 as default', async ({ page }) => {
   await page.addInitScript(() => {
-    const now = Date.now();
-    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_TEST_HOOKS__ = true;
   });
   await page.reload();
+
+  const readClockSeconds = async (selector) => {
+    const text = await page.locator(selector).textContent();
+    const match = /^(\\d{2}):(\\d{2})$/.exec((text || '').trim());
+    expect(match, `Expected a formatted clock in ${selector}, received "${text}"`).not.toBeNull();
+    return Number(match[1]) * 60 + Number(match[2]);
+  };
+
   await expect(page.locator('#timeControlSelect')).toHaveValue('3+5');
   await expect(page.locator('#timeControlSelect option')).toHaveCount(4);
-  await expect(page.locator('#clockA')).toHaveText('03:00');
+  const defaultClock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(defaultClock).toMatchObject({
+    timeControlId: '3+5',
+    initialMs: 180000,
+    incrementMs: 5000,
+    remainingMs: { A: 180000, B: 180000 },
+    status: 'running',
+    runningSide: 'A'
+  });
+  expect(await readClockSeconds('#clockA')).toBeGreaterThan(0);
+  expect(await readClockSeconds('#clockA')).toBeLessThanOrEqual(180);
   await expect(page.locator('#clockB')).toHaveText('03:00');
 
   await page.locator('#timeControlSelect').selectOption('1+2');
-  await expect(page.locator('#clockA')).toHaveText('01:00');
+  const selectedClock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(selectedClock).toMatchObject({
+    timeControlId: '1+2',
+    initialMs: 60000,
+    incrementMs: 2000,
+    remainingMs: { A: 60000, B: 60000 },
+    status: 'running',
+    runningSide: 'A'
+  });
+  expect(await readClockSeconds('#clockA')).toBeGreaterThan(0);
+  expect(await readClockSeconds('#clockA')).toBeLessThanOrEqual(60);
   await expect(page.locator('#clockB')).toHaveText('01:00');
+
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
   expect(saved.timeControlId).toBe('1+2');
 });
