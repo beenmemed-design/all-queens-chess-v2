@@ -1703,7 +1703,7 @@
         $('sideSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.side === humanSide));
         $('matSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.mat === boardMat));
         $('layoutSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x.dataset.layout === layoutMode));
-        $('timeControlSelect').value = timeControlId;
+        $('timeControlSelect').value = pendingConfig?.timeControlId || timeControlId;
         $('timeControlSelect').disabled = Boolean(onlineSession);
         $('pendingBox').style.display = pendingConfig ? 'block' : 'none';
         if (pendingConfig) {
@@ -1810,10 +1810,11 @@
           : winLines.length === 1
           ? `4 vezir aynı çizgide (${winLines[0].map(coord).join(' · ')})`
           : '';
+        const statusPlayerName = onlineSession?.names?.[turn] || pName(turn);
         $('statusNote').textContent = clockWaiting
           ? 'Süre, ikinci oyuncu katılıp oyun başladığında işleyecek.'
           : winner
-          ? (winReason === 'timeout' ? `${pName(turn)} oyuncusunun süresi doldu.` : winDetail)
+          ? (winReason === 'timeout' ? `${statusPlayerName} oyuncusunun süresi doldu.` : winDetail)
           : isDraw ? (drawReason === 'repetition' ? 'Aynı tahta konumu 3 kez tekrarlandı.' : `${pName(turn)} için geçerli hamle kalmadı.`)
           : hintMove ? `Önerilen hamle: ${coord(hintMove.from)} → ${coord(hintMove.to)}`
           : lastMove ? `Son hamle: ${coord(lastMove.from)} → ${coord(lastMove.to)}`
@@ -1992,8 +1993,9 @@
 
           if (winner) {
             const winnerName = onlineSession?.names?.[winner] || names?.[winner] || pName(winner);
+            const flaggedPlayerName = onlineSession?.names?.[remoteState.turn] || names?.[remoteState.turn] || pName(remoteState.turn);
             const winDescription = winReason === 'timeout'
-              ? `${pName(remoteState.turn)} oyuncusunun süresi bitti. ${winnerName} süre nedeniyle kazandı.`
+              ? `${flaggedPlayerName} oyuncusunun süresi bitti. ${winnerName} süre nedeniyle kazandı.`
               : `${winnerName}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
             $('winTitle').textContent = winReason === 'timeout' ? `${winnerName} Süreyle Kazandı` : `${winnerName} Kazandı`;
             $('winSub').textContent = onlineSession ? winDescription + ' Yeni bir yerel oyun için sonuç penceresini kapatıp bağlantıyı kes.' : winDescription;
