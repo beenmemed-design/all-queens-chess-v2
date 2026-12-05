@@ -1,5 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
-
 (() => {
   'use strict';
   const SESSION_KEY = 'all-queens-chess-online-session-v1';
@@ -7,6 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
   let active = null;
   let channel = null;
   let client = null;
+  let createClient = null;
   let busy = false;
 
   function message(value, isError = false) {
@@ -70,6 +69,10 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.89.0';
 
   async function connectRealtime() {
     stopRealtime();
+    if (!createClient) {
+      const supabaseModule = await import('https://esm.sh/@supabase/supabase-js@2.89.0');
+      createClient = supabaseModule.createClient;
+    }
     client = createClient(active.url, active.key, {
       auth: { persistSession: false, autoRefreshToken: false },
       realtime: { params: { eventsPerSecond: 5 } }
