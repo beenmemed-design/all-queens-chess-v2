@@ -28,8 +28,8 @@ export function createClient() {
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
 async function installOnlineMock(page) {
-  const { initialGameState, applyLegalMove } = await import('../supabase/functions/_shared/game-rules.mjs');
-  const state = { calls: [], room: null, nextMoveError: null, applyLegalMove };
+  const { initialGameState, validatePlayerMove } = await import('../supabase/functions/_shared/game-rules.mjs');
+  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove };
   await page.route('https://esm.sh/@supabase/supabase-js@2.89.0', (route) => route.fulfill({
     status: 200, contentType: 'application/javascript',
     headers: { 'access-control-allow-origin': '*' }, body: SUPABASE_MODULE
@@ -71,12 +71,12 @@ async function installOnlineMock(page) {
         const error = state.nextMoveError;
         state.nextMoveError = null;
         if (error === 'MOVE_CONFLICT_REFRESH_REQUIRED') {
-          state.room.game_state = applyLegalMove(state.room.game_state, 'A', request.from, request.to);
+          state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
           state.room.version += 1;
         }
         return json({ error }, 409);
       }
-      state.room.game_state = applyLegalMove(state.room.game_state, 'A', request.from, request.to);
+      state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
       state.room.version += 1;
       return json({ room: clone(state.room), side: 'A' });
     }
@@ -191,19 +191,42 @@ test('online client joins an existing room as the black player', async ({ page }
   expect(mock.calls.map((call) => call.action)).toEqual(['join', 'get']);
 });
 
-test('online client submits a legal move and renders the server response', async ({ page }) => {
+test('online client submits a legal move through board selection and renders the server response', async ({ page }) => {
   const mock = await installOnlineMock(page);
   await createOnlineRoom(page);
-  await page.evaluate(() => window.__aqOnlineSubmitMove(10, 11));
+  await page.locator('#board .cell').nth(10).click();
+  await expect(page.locator('#board .cell').nth(10)).toHaveClass(/selected/);
+  await page.locator('#board .cell').nth(11).click();
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get', 'move']);
+});
+
+test('a player cannot select or move while the other side owns the turn', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  mock.room = {
+    id: 'room-test-1', room_code: 'ABCD2345', host_name: 'Ev Sahibi', guest_name: 'Konuk',
+    game_state: (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState(),
+    version: 1, expires_at: '2099-01-01T00:00:00.000Z'
+  };
+  await page.addInitScript(({ key }) => {
+    localStorage.setItem(key, JSON.stringify({
+      url: 'https://example.supabase.co', key: 'p'.repeat(40), name: 'Konuk',
+      code: 'ABCD2345', roomId: 'room-test-1', token: 'b'.repeat(43), side: 'B'
+    }));
+  }, { key: SESSION_KEY });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('B');
+  await page.locator('#board .cell').nth(10).click();
+  await expect(page.locator('#board .cell').nth(10)).not.toHaveClass(/selected/);
+  expect(mock.calls.map((call) => call.action)).toEqual(['get']);
 });
 
 test('online move conflict fetches and applies the authoritative server state', async ({ page }) => {
   const mock = await installOnlineMock(page);
   await createOnlineRoom(page);
   mock.nextMoveError = 'MOVE_CONFLICT_REFRESH_REQUIRED';
-  await page.evaluate(() => window.__aqOnlineSubmitMove(10, 11));
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
   await expect(page.locator('#moveCount')).toHaveText('1 hamle');
   expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get', 'move', 'get']);
   await expect(page.locator('#onlineMessage')).toContainText('eşitlendi');
