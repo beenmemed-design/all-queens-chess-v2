@@ -1628,10 +1628,11 @@ test('AI difficulty round robin completes seeded games with seat swaps', async (
   console.log('AI_ROUND_ROBIN ' + JSON.stringify({ scores, games: summary }));
 });
 
-test('upgrades an existing version-one local save to the default 3+5 clock', async ({ page }) => {
+test('upgrades an existing version-one local save and its undo history to the default 3+5 clock', async ({ page }) => {
   await page.addInitScript(() => {
     const now = Date.now();
     Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_TEST_HOOKS__ = true;
   });
   await page.reload();
   await page.locator('#board .cell').nth(10).click();
