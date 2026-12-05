@@ -496,6 +496,7 @@
     .online-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
     .online-actions .btn { flex: 1 1 auto; min-height: 38px; padding: 7px 10px; font-size: 12px; }
     .online-message { margin: 9px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .online-message[data-state="error"] { color: #f87171; font-weight: 600; }
     .online-code { margin-top: 8px; padding: 10px; border: 1px dashed var(--accent); border-radius: 9px; text-align: center; font: 700 20px var(--font-mono); letter-spacing: .16em; }
     .log {
       max-height: 160px;
@@ -1746,6 +1747,7 @@
       function applyOnlineRoomState(remoteState, side, names) {
         if (!remoteState || !Array.isArray(remoteState.board) || remoteState.board.length !== 25 ||
             !['A', 'B'].includes(remoteState.turn)) throw new Error('Sunucudan geçersiz oyun durumu geldi.');
+        const wasFinished = Boolean(winner || isDraw);
         applyingRemoteMove = true;
         try {
           board = remoteState.board.slice();
@@ -1758,10 +1760,32 @@
           isDraw = Boolean(remoteState.isDraw);
           drawReason = remoteState.drawReason || null;
           gameMode = 'pvp';
+          layoutMode = 'classic';
           selected = null; hintMove = null; pendingSlide = null;
           clearTimeout(aiTimer); clearTimeout(modalTimer);
           closeModals();
           render();
+
+          if (winner) {
+            $('winTitle').textContent = `${pName(winner)} Kazandı`;
+            $('winSub').textContent = `${pName(winner)}, dört vezirini aynı çizgide kesintisiz hizalayarak oyunu kazandı.`;
+            $('winCoords').textContent = winLines.length
+              ? winLines.map((line) => line.map(coord).join(' · ')).join(' | ')
+              : `${moves.length} hamle`;
+            if (!wasFinished) {
+              sound('win');
+              launchConfetti();
+            }
+            openModal($('victoryModal'), '#playAgainBtn');
+          } else if (isDraw) {
+            $('winTitle').textContent = 'Oyun Berabere';
+            $('winSub').textContent = drawReason === 'repetition'
+              ? 'Aynı tahta konumu 3 kez tekrarlandığı için oyun berabere sonuçlandı.'
+              : 'Sırası gelen oyuncunun oynayabileceği hiçbir hamle kalmadı.';
+            $('winCoords').textContent = `${moves.length} hamle`;
+            if (!wasFinished) sound('draw');
+            openModal($('victoryModal'), '#playAgainBtn');
+          }
         } finally {
           applyingRemoteMove = false;
         }
@@ -1785,7 +1809,6 @@
           if (!onlineSession) return;
           onlineSession.names = names || onlineSession.names;
           applyOnlineRoomState(state, onlineSession.side, onlineSession.names);
-          $('onlineMessage').textContent = winner ? 'Oyun tamamlandı.' : 'Bağlandı · Hamleler eşitleniyor.';
         },
         clearSession() {
           onlineSession = null;
