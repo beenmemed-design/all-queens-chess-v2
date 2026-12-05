@@ -219,6 +219,9 @@ test('host chooses a clock before room creation and the room locks that choice',
   await expect(page.locator('#clockA')).toHaveText('05:00');
   await expect(page.locator('#clockB')).toHaveText('05:00');
   await expect(page.locator('#timeControlSelect')).toBeDisabled();
+  await expect(page.locator('#scoreA')).toBeHidden();
+  await expect(page.locator('#scoreB')).toBeHidden();
+  await expect(page.locator('#localScoreTools')).toBeHidden();
 });
 
 test('online client joins an existing room as the black player', async ({ page }) => {
