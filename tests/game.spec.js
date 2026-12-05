@@ -154,44 +154,22 @@ test('starts with a 5x5 board and twelve queens', async ({ page }) => {
   await expect(page.locator('#moveCount')).toHaveText('0 hamle');
 });
 
-test('marks starting squares with color-coded helipad symbols', async ({ page }) => {
+test('does not render redundant starting-square markers', async ({ page }) => {
   const cells = page.locator('#board .cell');
-  const expected = {
-    A: [1, 3, 10, 20, 22, 24], // B5, D5, A3, A1, C1, E1
-    B: [0, 2, 4, 14, 21, 23] // A5, C5, E5, B1, D1, E3
-  };
+  await expect(cells).toHaveCount(25);
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+  await expect(page.locator('#board .placement-marker')).toHaveCount(0);
+  await expect(page.locator('#board [data-starting-side]')).toHaveCount(0);
+  await expect(cells.nth(10)).toHaveAttribute('aria-label', 'A3: Yakut Kırmızı veziri');
 
-  for (const [side, indexes] of Object.entries(expected)) {
-    const markerColor = side === 'A' ? 'red' : 'black';
-    const colorName = side === 'A' ? 'Kırmızı' : 'Siyah';
-    for (const index of indexes) {
-      const cell = cells.nth(index);
-      const marker = cell.locator('.placement-marker');
-      await expect(cell).toHaveAttribute('data-starting-side', side);
-      await expect(cell).toHaveAttribute('aria-label', new RegExp(`${colorName} başlangıç yuvası`));
-      await expect(marker).toHaveClass(new RegExp(`placement-marker-${markerColor}`));
-      await expect(marker).toHaveText('');
-    }
-  }
+  await cells.nth(10).click();
+  await cells.nth(11).click();
 
-  await expect(page.locator('#board .placement-marker')).toHaveCount(12);
-  await expect(page.locator('#board .cell:not([data-starting-side])')).toHaveCount(13);
-  await expect(cells.nth(20)).toHaveAttribute(
-    'aria-label',
-    'A1: Yakut Kırmızı veziri, Kırmızı başlangıç yuvası'
-  );
-  await expect(cells.nth(20).locator('.placement-marker')).toHaveCSS('opacity', '0.14');
-
-  await cells.nth(20).click();
-  await cells.nth(16).click();
-  await expect(cells.nth(20)).toHaveAttribute('data-starting-side', 'A');
-  await expect(cells.nth(20).locator('.placement-marker')).toHaveCount(1);
-  await expect(cells.nth(20).locator('.piece')).toHaveCount(0);
-  await expect(cells.nth(20).locator('.placement-marker')).toHaveCSS('opacity', '0.42');
-  await expect(cells.nth(20)).toHaveAttribute(
-    'aria-label',
-    'A1: boş, Kırmızı başlangıç yuvası'
-  );
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+  await expect(page.locator('#board .placement-marker')).toHaveCount(0);
+  await expect(page.locator('#board [data-starting-side]')).toHaveCount(0);
+  await expect(cells.nth(10)).toHaveAttribute('aria-label', 'A3: boş');
+  await expect(cells.nth(11)).toHaveAttribute('aria-label', 'B3: Yakut Kırmızı veziri');
 });
 
 test('allows a legal queen move and blocks a destination occupied by another queen', async ({ page }) => {
@@ -296,21 +274,26 @@ test('disables the FLIP slide when reduced motion is requested', async ({ page }
   await expect(page.locator('#board .piece')).toHaveCount(12);
 });
 
-test('renders jeweled five-point queen crowns instead of bishop mitres', async ({ page }) => {
+test('renders ornate ruby and onyx queens with five jeweled crown points', async ({ page }) => {
   const pieces = await page.locator('#board .piece svg').evaluateAll((svgs) => svgs.map((svg) => ({
     viewBox: svg.getAttribute('viewBox'),
     side: svg.getAttribute('data-side'),
     crown: Boolean(svg.querySelector('[data-part="queen-crown"]')),
     crownTips: svg.querySelectorAll('[data-part="crown-tip"]').length,
     crownGem: Boolean(svg.querySelector('[data-part="crown-gem"]')),
+    bodyGem: Boolean(svg.querySelector('[data-part="body-gem"]')),
+    bodyFlourish: Boolean(svg.querySelector('[data-part="body-flourish"]')),
     bishopMitre: Boolean(svg.querySelector('[data-part="mitre"], [data-part="mitre-slit"]')),
-    baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`))),
+    baseTiers: ['lower-base', 'upper-base'].every((part) => Boolean(svg.querySelector(`[data-part="${part}"]`)),
     bodyFill: svg.querySelector('[data-part="body"]')?.getAttribute('fill') ?? null
   })));
 
   expect(pieces).toHaveLength(12);
   expect(pieces.every((piece) => piece.viewBox === '0 0 100 100')).toBe(true);
-  expect(pieces.every((piece) => piece.crown && piece.crownGem && !piece.bishopMitre && piece.baseTiers)).toBe(true);
+  expect(pieces.every((piece) =>
+    piece.crown && piece.crownGem && piece.bodyGem && piece.bodyFlourish &&
+    !piece.bishopMitre && piece.baseTiers
+  )).toBe(true);
   expect(pieces.every((piece) => piece.crownTips === 5)).toBe(true);
   expect(pieces.filter((piece) => piece.side === 'A')).toHaveLength(6);
   expect(pieces.filter((piece) => piece.side === 'B')).toHaveLength(6);
