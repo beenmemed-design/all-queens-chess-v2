@@ -40,9 +40,16 @@
     INTERNAL_ERROR: 'Sunucuda beklenmeyen bir hata oluştu. Biraz sonra tekrar dene.'
   };
 
+  const CLIENT_VALIDATION_MESSAGES = new Set([
+    'Geçerli Supabase Project URL gir. Örnek: https://proje-id.supabase.co',
+    'Supabase Publishable / anon key gerekli.',
+    'Oyuncu adı 1–24 karakter olmalı.',
+    'Sunucu geçerli JSON yanıtı döndürmedi.'
+  ]);
+
   function friendlyError(error, fallback = 'Çevrim içi işlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.') {
     const raw = error instanceof Error ? error.message : '';
-    return SERVER_ERROR_MESSAGES[raw] || fallback;
+    return SERVER_ERROR_MESSAGES[raw] || (CLIENT_VALIDATION_MESSAGES.has(raw) ? raw : fallback);
   }
 
   function readConfig() {
