@@ -29,7 +29,8 @@ function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
 async function installOnlineMock(page) {
   const { initialGameState, validatePlayerMove } = await import('../supabase/functions/_shared/game-rules.mjs');
-  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove };
+  const { createClockState, startClock, advanceClockForMove } = await import('../supabase/functions/_shared/clock-rules.mjs');
+  const state = { calls: [], room: null, nextMoveError: null, validatePlayerMove, createClockState, startClock, advanceClockForMove };
   await page.route('https://esm.sh/@supabase/supabase-js@2.89.0', (route) => route.fulfill({
     status: 200, contentType: 'application/javascript',
     headers: { 'access-control-allow-origin': '*' }, body: SUPABASE_MODULE
@@ -52,33 +53,47 @@ async function installOnlineMock(page) {
     if (request.action === 'create') {
       state.room = {
         id: 'room-test-1', room_code: 'ABCD2345', host_name: request.name, guest_name: null,
-        game_state: initialGameState(), version: 1, expires_at: '2099-01-01T00:00:00.000Z'
+        game_state: initialGameState(), clock_state: createClockState(request.timeControlId || '3+5'),
+        version: 1, expires_at: '2099-01-01T00:00:00.000Z'
       };
-      return json({ room: clone(state.room), side: 'A', playerToken: 'a'.repeat(43) });
+      return json({ room: clone(state.room), side: 'A', playerToken: 'a'.repeat(43), serverNow: Date.now() });
     }
     if (request.action === 'join') {
       if (!state.room || request.code !== state.room.room_code) return json({ error: 'ROOM_NOT_FOUND' }, 404);
       state.room.guest_name = request.name;
-      return json({ room: clone(state.room), side: 'B', playerToken: 'b'.repeat(43) });
+      state.room.clock_state = state.room.clock_state || createClockState();
+      state.room.clock_state = startClock(state.room.clock_state, 'A', Date.now());
+      state.room.version += 1;
+      return json({ room: clone(state.room), side: 'B', playerToken: 'b'.repeat(43), serverNow: Date.now() });
     }
     if (request.action === 'get') {
       if (!state.room) return json({ error: 'ROOM_NOT_FOUND' }, 404);
-      return json({ room: clone(state.room), side: 'A' });
+      if (!state.room.clock_state) {
+        state.room.clock_state = createClockState();
+        if (state.room.guest_name) state.room.clock_state = startClock(state.room.clock_state, state.room.game_state.turn, Date.now());
+      }
+      return json({ room: clone(state.room), side: request.token === 'b'.repeat(43) ? 'B' : 'A', serverNow: Date.now() });
     }
     if (request.action === 'move') {
       if (!state.room) return json({ error: 'ROOM_NOT_FOUND' }, 404);
+      const side = request.token === 'b'.repeat(43) ? 'B' : 'A';
       if (state.nextMoveError) {
         const error = state.nextMoveError;
         state.nextMoveError = null;
         if (error === 'MOVE_CONFLICT_REFRESH_REQUIRED') {
-          state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
+          state.room.game_state = validatePlayerMove(state.room.game_state, side, request.from, request.to);
+          const clockMove = advanceClockForMove(state.room.clock_state, side, Date.now(), false);
+          state.room.clock_state = clockMove.clockState;
           state.room.version += 1;
         }
         return json({ error }, 409);
       }
-      state.room.game_state = validatePlayerMove(state.room.game_state, 'A', request.from, request.to);
+      const nextGameState = validatePlayerMove(state.room.game_state, side, request.from, request.to);
+      const clockMove = advanceClockForMove(state.room.clock_state, side, Date.now(), Boolean(nextGameState.winner || nextGameState.isDraw));
+      state.room.game_state = nextGameState;
+      state.room.clock_state = clockMove.clockState;
       state.room.version += 1;
-      return json({ room: clone(state.room), side: 'A' });
+      return json({ room: clone(state.room), side, serverNow: Date.now() });
     }
     return json({ error: 'UNKNOWN_ACTION' }, 400);
   });
@@ -179,6 +194,9 @@ test('online client joins an existing room as the black player', async ({ page }
   mock.room = {
     id: 'room-test-1', room_code: 'ABCD2345', host_name: 'Ev Sahibi', guest_name: null,
     game_state: (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState(),
+    clock_state: (await import('../supabase/functions/_shared/clock-rules.mjs')).startClock(
+      (await import('../supabase/functions/_shared/clock-rules.mjs')).createClockState(), 'A', Date.now()
+    ),
     version: 1, expires_at: '2099-01-01T00:00:00.000Z'
   };
   await page.goto('/');
@@ -221,6 +239,9 @@ test('a player cannot select or move while the other side owns the turn', async 
   mock.room = {
     id: 'room-test-1', room_code: 'ABCD2345', host_name: 'Ev Sahibi', guest_name: 'Konuk',
     game_state: (await import('../supabase/functions/_shared/game-rules.mjs')).initialGameState(),
+    clock_state: (await import('../supabase/functions/_shared/clock-rules.mjs')).startClock(
+      (await import('../supabase/functions/_shared/clock-rules.mjs')).createClockState(), 'A', Date.now()
+    ),
     version: 1, expires_at: '2099-01-01T00:00:00.000Z'
   };
   await page.addInitScript(({ key }) => {
