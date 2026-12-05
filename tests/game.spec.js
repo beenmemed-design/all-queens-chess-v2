@@ -559,9 +559,7 @@ test('restores the default local score note after score storage recovers', async
 
   await expect(page.locator('#scoreCountA')).toHaveText('1');
   await expect(page.locator('#scoreStorageNote')).toHaveText('Seri skoru bu tarayıcıya kaydedilemedi.');
-  await page.locator('#resetBtn').click();
-  await expect(page.locator('#resetBtn')).toHaveText('Sıfırlamayı Onayla');
-  await page.locator('#resetBtn').click();
+  await page.locator('#playAgainBtn').click();
   await expect(page.locator('#scoreStorageNote')).toHaveText('YEREL SERİ SKORU · BU TARAYICI');
 });
 
