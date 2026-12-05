@@ -5,8 +5,7 @@
   "description": "All Queens Chess browser game",
   "scripts": {
     "test": "playwright test",
-    "test:ui": "playwright test --ui",
-    "test:rules": "node --test tests/multiplayer-rules.test.mjs"
+    "test:ui": "playwright test --ui"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
