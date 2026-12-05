@@ -201,6 +201,16 @@ test('online client submits a legal move through board selection and renders the
   expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get', 'move']);
 });
 
+test('local new-game action cannot reset an active online room', async ({ page }) => {
+  const mock = await installOnlineMock(page);
+  await createOnlineRoom(page);
+  await page.locator('#resetBtn').click();
+  await expect(page.locator('#onlineMessage')).toContainText('önce bağlantıyı kes');
+  await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
+  await expect(page.locator('#board .piece')).toHaveCount(12);
+  expect(mock.calls.map((call) => call.action)).toEqual(['create', 'get']);
+});
+
 test('a player cannot select or move while the other side owns the turn', async ({ page }) => {
   const mock = await installOnlineMock(page);
   mock.room = {
