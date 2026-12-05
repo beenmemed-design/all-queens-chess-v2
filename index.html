@@ -1793,13 +1793,17 @@
         $('moveCount').textContent = `${moves.length} hamle`;
         renderClock();
         $('statusMain').setAttribute('aria-live', aiBusy ? 'off' : 'polite');
-        $('statusMain').textContent = winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
+        $('statusMain').textContent = clockWaiting
+          ? 'İkinci oyuncu bekleniyor'
+          : winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
         const winDetail = winLines.length > 1
           ? `${winLines.length} kazanma çizgisi tamamlandı.`
           : winLines.length === 1
           ? `4 vezir aynı çizgide (${winLines[0].map(coord).join(' · ')})`
           : '';
-        $('statusNote').textContent = winner
+        $('statusNote').textContent = clockWaiting
+          ? 'Süre, ikinci oyuncu katılıp oyun başladığında işleyecek.'
+          : winner
           ? (winReason === 'timeout' ? `${pName(turn)} oyuncusunun süresi doldu.` : winDetail)
           : isDraw ? (drawReason === 'repetition' ? 'Aynı tahta konumu 3 kez tekrarlandı.' : `${pName(turn)} için geçerli hamle kalmadı.`)
           : hintMove ? `Önerilen hamle: ${coord(hintMove.from)} → ${coord(hintMove.to)}`
