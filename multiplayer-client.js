@@ -290,6 +290,7 @@
       } catch (error) {
         message('Oda oturumu geri yüklendi ancak canlı bağlantı kurulamadı. Sayfayı yenileyerek tekrar dene. ' + error.message, true);
       }
+      scheduleClockExpiry(active);
     } catch (error) {
       active = null;
       localStorage.removeItem(SESSION_KEY);
