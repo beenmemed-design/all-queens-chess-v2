@@ -1697,9 +1697,9 @@ test('deducts the active player time, adds increment and starts the opponent clo
   const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
   await page.evaluate((now) => {
     window.__AQC_TEST_CLOCK__.setState({
-      timeControlId: '3+5',
+      timeControlId: '1+2',
       initialMs: 60000,
-      incrementMs: 5000,
+      incrementMs: 2000,
       remainingMs: { A: 60000, B: 60000 },
       status: 'running',
       runningSide: 'A',
@@ -1712,11 +1712,11 @@ test('deducts the active player time, adds increment and starts the opponent clo
   await page.locator('#board .cell').nth(11).click();
 
   const clock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
-  expect(clock.remainingMs.A).toBe(55000);
+  expect(clock.remainingMs.A).toBe(52000);
   expect(clock.remainingMs.B).toBe(60000);
   expect(clock.runningSide).toBe('B');
   expect(clock.status).toBe('running');
-  await expect(page.locator('#clockA')).toHaveText('00:55');
+  await expect(page.locator('#clockA')).toHaveText('00:52');
   await expect(page.locator('#clockB')).toHaveText('01:00');
 
   await page.reload();
@@ -1786,9 +1786,9 @@ test('ends a local game when the active player clock reaches zero', async ({ pag
   const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
   await page.evaluate((now) => {
     window.__AQC_TEST_CLOCK__.setState({
-      timeControlId: '3+5',
+      timeControlId: '1+2',
       initialMs: 60000,
-      incrementMs: 5000,
+      incrementMs: 2000,
       remainingMs: { A: 1000, B: 60000 },
       status: 'running',
       runningSide: 'A',
