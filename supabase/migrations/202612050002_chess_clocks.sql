@@ -56,6 +56,8 @@ alter table public.multiplayer_rooms
     and (clock_state->>'incrementMs')::numeric >= 0
     and clock_state ? 'status'
     and clock_state->>'status' in ('waiting', 'running', 'finished')
+    and clock_state ? 'runningSide'
+    and clock_state ? 'turnStartedAt'
     and clock_state ? 'remainingMs'
     and jsonb_typeof(clock_state->'remainingMs') = 'object'
     and jsonb_typeof(clock_state->'remainingMs'->'A') = 'number'
