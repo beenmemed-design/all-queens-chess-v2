@@ -36,6 +36,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
@@ -1952,7 +1953,11 @@
           $('score' + side).setAttribute('aria-label',
             `${side === 'A' ? 'Yakut Kırmızı' : 'Oniks Siyah'} ${seriesScore.wins[side]} galibiyet`);
         }
-        if (seriesScoreWarning && localScoresVisible) $('scoreStorageNote').textContent = seriesScoreWarning;
+        if (seriesScoreWarning && localScoresVisible) {
+          $('scoreStorageNote').textContent = seriesScoreWarning;
+        } else if (localScoresVisible) {
+          $('scoreStorageNote').textContent = 'YEREL SERİ SKORU · BU TARAYICI';
+        }
         const clockWaiting = Boolean(onlineSession && clockState?.status === 'waiting');
         $('cardA').classList.toggle('active', (!over && !clockWaiting && turn === 'A') || winner === 'A');
         $('cardB').classList.toggle('active', (!over && !clockWaiting && turn === 'B') || winner === 'B');
@@ -1973,7 +1978,7 @@
         $('statusMain').setAttribute('aria-live', aiBusy ? 'off' : 'polite');
         $('statusMain').textContent = clockWaiting
           ? 'İkinci oyuncu bekleniyor'
-          : winner ? `${pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${pName(turn)} oyuncusunda`;
+          : winner ? `${onlineSession?.names?.[winner] || pName(winner)} kazandı` : isDraw ? 'Oyun berabere' : aiBusy ? 'Yapay zekâ hamle arıyor...' : `Sıra ${onlineSession?.names?.[turn] || pName(turn)} oyuncusunda`;
         const winDetail = winLines.length > 1
           ? `${winLines.length} kazanma çizgisi tamamlandı.`
           : winLines.length === 1
@@ -1991,7 +1996,7 @@
         if (storageWarning) $('statusNote').textContent = storageWarning;
 
         const blockUndoAfterAiOpening = gameMode === 'ai' && humanSide === 'B' && history.length <= 1 && !over;
-        $('undoBtn').disabled = Boolean(onlineSession) || !history.length || aiBusy || blockUndoAfterAiOpening;
+        $('undoBtn').disabled = Boolean(onlineSession) || over || !history.length || aiBusy || blockUndoAfterAiOpening;
         $('hintBtn').disabled = Boolean(onlineSession) || over || aiBusy;
         $('resetBtn').disabled = Boolean(onlineSession);
         $('resetBtn').textContent = confirmReset ? 'Sıfırlamayı Onayla' : 'Yeni Oyun';
