@@ -1714,6 +1714,51 @@ test('deducts the active player time, adds increment and starts the opponent clo
   expect(restored.remainingMs.B).toBe(60000);
 });
 
+test('confirms a time-control change mid-game and restarts both clocks with the new preset', async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+  });
+  await page.reload();
+  await page.locator('#board .cell').nth(10).click();
+  await page.locator('#board .cell').nth(11).click();
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle');
+
+  await page.locator('#timeControlSelect').selectOption('1+2');
+  await expect(page.locator('#pendingBox')).toBeVisible();
+  await expect(page.locator('#timeControlSelect')).toHaveValue('1+2');
+  await page.locator('#pendingOkBtn').click();
+
+  await expect(page.locator('#moveCount')).toHaveText('0 hamle');
+  await expect(page.locator('#clockA')).toHaveText('01:00');
+  await expect(page.locator('#clockB')).toHaveText('01:00');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('all_queens_chess_v1')));
+  expect(saved.timeControlId).toBe('1+2');
+  expect(saved.clockState.runningSide).toBe('A');
+});
+
+test('AI turns use the same clock and receive the selected increment', async ({ page }) => {
+  await page.addInitScript(() => {
+    let now = Date.now();
+    Object.defineProperty(Date, 'now', { configurable: true, value: () => now });
+    window.__AQC_FAKE_TIME__ = {
+      now: () => now,
+      advance: (ms) => { now += ms; }
+    };
+    window.__AQC_TEST_HOOKS__ = true;
+  });
+  await page.reload();
+  await page.locator('#modeSeg button[data-mode="ai"]').click();
+  const startedAt = await page.evaluate(() => window.__AQC_FAKE_TIME__.now());
+  await page.evaluate((now) => window.__AQC_FAKE_TIME__.advance(400), startedAt);
+  await expect(page.locator('#moveCount')).toHaveText('1 hamle', { timeout: 5000 });
+
+  const clock = await page.evaluate(() => window.__AQC_TEST_CLOCK__.getState());
+  expect(clock.remainingMs.A).toBe(184600);
+  expect(clock.runningSide).toBe('B');
+  expect(clock.status).toBe('running');
+});
+
 test('ends a local game when the active player clock reaches zero', async ({ page }) => {
   await page.addInitScript(() => {
     let now = Date.now();
