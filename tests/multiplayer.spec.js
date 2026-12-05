@@ -49,7 +49,7 @@ test('server rules reject occupied, blocked and non-queen destinations', async (
   const state = initialGameState();
   expect(() => validatePlayerMove(state, 'A', 10, 14)).toThrow('ILLEGAL_MOVE');
   expect(() => validatePlayerMove(state, 'A', 10, 0)).toThrow('ILLEGAL_MOVE');
-  expect(() => validatePlayerMove(state, 'A', 10, 6)).toThrow('ILLEGAL_MOVE');
+  expect(() => validatePlayerMove(state, 'A', 10, 7)).toThrow('ILLEGAL_MOVE');
 });
 
 test('server rules reject moves after a finished game', async () => {
