@@ -348,10 +348,9 @@ test('late realtime callbacks after disconnect do not read a cleared session', a
   expect(await page.evaluate(() => window.__mockRealtimeChannels[0].removed)).toBe(true);
 });
 
-test('remote victory resets layout, opens the victory modal and preserves error status', async ({ page }) => {
+test('remote victory opens the victory modal and preserves error status', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#layoutSeg button[data-layout="corner"]').click();
-  await expect(page.locator('#layoutSeg button[data-layout="corner"]')).toHaveClass(/active/);
+  await expect(page.locator('#layoutSeg')).toHaveCount(0);
   const terminalState = {
     board: ['A', 'A', 'A', 'A', null, ...Array(20).fill(null)],
     turn: 'A', history: [], moves: [], lastMove: null,
@@ -365,7 +364,7 @@ test('remote victory resets layout, opens the victory modal and preserves error 
     window.allQueensChessOnline.moveError('Örnek bağlantı hatası');
     window.allQueensChessOnline.applyState(state, { A: 'Kırmızı', B: 'Siyah' });
   }, terminalState);
-  await expect(page.locator('#layoutSeg button[data-layout="classic"]')).toHaveClass(/active/);
+  await expect(page.locator('#layoutSeg')).toHaveCount(0);
   await expect(page.locator('#victoryModal')).toHaveClass(/show/);
   await expect(page.locator('#winTitle')).toHaveText('Kırmızı Kazandı');
   await expect(page.locator('#playAgainBtn')).toBeHidden();
