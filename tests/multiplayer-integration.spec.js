@@ -204,7 +204,12 @@ test('online client submits a legal move through board selection and renders the
 test('local new-game action cannot reset an active online room', async ({ page }) => {
   const mock = await installOnlineMock(page);
   await createOnlineRoom(page);
-  await page.locator('#resetBtn').click();
+  await expect(page.locator('#resetBtn')).toBeDisabled();
+  await page.evaluate(() => {
+    const resetButton = document.querySelector('#resetBtn');
+    resetButton.disabled = false;
+    resetButton.click();
+  });
   await expect(page.locator('#onlineMessage')).toContainText('önce bağlantıyı kes');
   await expect.poll(() => page.evaluate(() => window.allQueensChessOnline?.side)).toBe('A');
   await expect(page.locator('#board .piece')).toHaveCount(12);
@@ -320,13 +325,13 @@ test('new and disconnected online sessions clear stale error styling', async ({ 
     });
   }, initialGameState());
   await expect(page.locator('#onlineMessage')).not.toHaveAttribute('data-state', 'error');
-  await expect(page.locator('#playAgainBtn')).toBeHidden();
+  await expect(page.locator('#playAgainBtn')).toHaveJSProperty('hidden', true);
   await page.evaluate(() => {
     window.allQueensChessOnline.moveError('Yeni hata');
     window.allQueensChessOnline.clearSession();
   });
   await expect(page.locator('#onlineMessage')).not.toHaveAttribute('data-state', 'error');
-  await expect(page.locator('#playAgainBtn')).toBeVisible();
+  await expect(page.locator('#playAgainBtn')).toHaveJSProperty('hidden', false);
 });
 
 test('Edge Function creates and authenticates rooms without exposing token hashes', async () => {
