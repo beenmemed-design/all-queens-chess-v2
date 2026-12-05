@@ -36,11 +36,18 @@ test('rejects an occupied destination and a blocked or non-queen move', () => {
 });
 
 test('rejects a move from an opponent piece', () => {
-  assert.throws(() => validatePlayerMove(initialGameState(), 'A', 0, 5), /NOT_YOUR_PIECE/);
+  assert.throws(() => validatePlayerMove(initialGameState(), 'A', 0, 1), /NOT_YOUR_PIECE/);
 });
 
 test('rejects moves after a completed game', () => {
   const state = initialGameState();
   state.winner = 'A';
   assert.throws(() => validatePlayerMove(state, 'A', 10, 11), /GAME_ALREADY_FINISHED/);
+});
+
+test('does not mutate the previously persisted state when applying a move', () => {
+  const state = initialGameState();
+  const before = JSON.stringify(state);
+  validatePlayerMove(state, 'A', 10, 11);
+  assert.equal(JSON.stringify(state), before);
 });
